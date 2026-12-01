@@ -1,0 +1,49 @@
+.App {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+.exercise-card {
+  width: min(100%, 420px);
+  padding: 32px;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 16px 48px rgba(24, 48, 88, 0.12);
+  text-align: center;
+}
+
+.App-logo {
+  width: 120px;
+  height: 120px;
+}
+
+.exercise-title {
+  margin: 20px 0 8px;
+  font-size: 1.5rem;
+}
+
+.exercise-help {
+  margin: 0 0 24px;
+  color: #596579;
+  line-height: 1.6;
+}
+
+.exercise-button {
+  border: 0;
+  border-radius: 10px;
+  padding: 12px 24px;
+  color: #fff;
+  background: #1769ff;
+  cursor: pointer;
+}
+
+.exercise-button:hover {
+  background: #0e53d4;
+}
+
+.exercise-button:focus-visible {
+  outline: 3px solid #91b6ff;
+  outline-offset: 3px;
+}
