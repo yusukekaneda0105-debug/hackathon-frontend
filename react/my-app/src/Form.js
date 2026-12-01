@@ -3,10 +3,11 @@ import { useState } from "react";
 function Form({ onSubmit }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [age, setAge] = useState("");
 
   const handleSubmit = (event) => {
     event.preventDefault();
-    onSubmit(name, email);
+    onSubmit(name, email, Number(age));
   };
 
   return (
@@ -25,6 +26,15 @@ function Form({ onSubmit }) {
         type="email"
         value={email}
         onChange={(event) => setEmail(event.target.value)}
+        required
+      />
+      <label htmlFor="age">Age</label>
+      <input
+        id="age"
+        type="number"
+        min="0"
+        value={age}
+        onChange={(event) => setAge(event.target.value)}
         required
       />
       <button className="exercise-button" type="submit">
