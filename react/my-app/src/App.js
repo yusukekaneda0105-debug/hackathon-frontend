@@ -1,14 +1,12 @@
 import { useState } from "react";
 import logo from "./logo.svg";
+import Form from "./Form";
 import "./App.css";
 
 function App() {
   const [count, setCount] = useState(0);
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
 
-  const handleSubmit = (event) => {
-    event.preventDefault();
+  const handleSubmit = (name, email) => {
     console.log("onSubmit:", name, email);
   };
 
@@ -17,10 +15,10 @@ function App() {
       <section className="exercise-card" aria-labelledby="exercise-title">
         <img className="App-logo" src={logo} alt="Reactの練習用ロゴ" />
         <h1 className="exercise-title" id="exercise-title">
-          React課題 1-3
+          React課題 1-4
         </h1>
         <p className="exercise-help">
-          名前とメールアドレスをStateで管理し、送信するとコンソールに表示します。
+          フォームはFormコンポーネントに分け、入力値をPropsで親へ渡します。
         </p>
         <p className="counter" aria-live="polite">{count}</p>
         <button
@@ -30,25 +28,7 @@ function App() {
         >
           Count up
         </button>
-        <form className="exercise-form" onSubmit={handleSubmit}>
-          <label htmlFor="name">Name</label>
-          <input
-            id="name"
-            type="text"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-          />
-          <label htmlFor="email">Email</label>
-          <input
-            id="email"
-            type="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-          />
-          <button className="exercise-button" type="submit">
-            Submit
-          </button>
-        </form>
+        <Form onSubmit={handleSubmit} />
       </section>
     </main>
   );
