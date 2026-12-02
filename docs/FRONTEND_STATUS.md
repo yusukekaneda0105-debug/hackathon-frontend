@@ -15,3 +15,9 @@ Next:
 2. Verify git status before editing.
 3. Confirm the Vercel project deployment source and preserve it while replacing the app behavior.
 4. Build only against the API contract in the canonical spec.
+
+## Work branch prepared
+- Branch: feat/marketplace-shell (not merged, not deployed).
+- Replaces only src/App.tsx, src/App.css, and index.html on that branch. Adds a sample marketplace UI, local filtering/search, and a product detail modal.
+- Mock data only. Authentication, product API, purchase, price estimate, and clustering are not connected.
+- Build/lint has not been run. Review this branch in VS Code before merging.
