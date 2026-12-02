@@ -10,3 +10,6 @@ Before editing, read this file and the canonical product spec in the sibling rep
 - Never commit .env, API keys, Firebase private keys, or service-account files. Use placeholder examples only. Never use personal billing/API keys.
 - Keep the interface simple and demo-ready. Do not add cart, chat, reviews, student verification, or other extras until mandatory flows work.
 - On completion report changed files, behavior, verification, unresolved issues, and branch/commit.
+
+
+First agent prompts and task boundaries: https://github.com/yusukekaneda0105-debug/hackathon-ai-backend/blob/main/docs/AGENT_HANDOFF.md
