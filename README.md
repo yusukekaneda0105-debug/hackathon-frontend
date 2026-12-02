@@ -1,30 +1,23 @@
-# React + TypeScript + Vite
+# 学生向けリユースフリマ — Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+UTTC AIコースの個人開発プロジェクトです。教科書・参考書・電卓・PC周辺機器などを学生間で売買し、出品時の価格目安と類似商品の提示を行います。
 
-Currently, two official plugins are available:
+## Stack
+- React + TypeScript + Vite
+- Firebase Authentication (existing setup; confirm before reuse)
+- Python API: see ../hackathon-ai-backend/docs/PROJECT_SPEC.md
+- Deployment target: Vercel
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react/README.md) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## Start locally
+1. Install Node.js LTS.
+2. Copy .env.example to .env if it exists, then fill only approved frontend configuration values.
+3. Run npm install.
+4. Run npm run dev.
 
-## Expanding the ESLint configuration
+Never commit .env or secrets. Keep organizer-provided API keys out of the frontend bundle; Gemini requests must go through the backend.
 
-If you are developing a production application, we recommend updating the configuration to enable type aware lint rules:
+## Agent context
+Read AGENTS.md and docs/FRONTEND_STATUS.md here, plus the canonical product specification and progress notes in the sibling hackathon-ai-backend repository. Keep both repositories open in the same VS Code workspace.
 
-- Configure the top-level `parserOptions` property like this:
-
-```js
-export default {
-  // other rules...
-  parserOptions: {
-    ecmaVersion: 'latest',
-    sourceType: 'module',
-    project: ['./tsconfig.json', './tsconfig.node.json'],
-    tsconfigRootDir: __dirname,
-  },
-}
-```
-
-- Replace `plugin:@typescript-eslint/recommended` to `plugin:@typescript-eslint/recommended-type-checked` or `plugin:@typescript-eslint/strict-type-checked`
-- Optionally add `plugin:@typescript-eslint/stylistic-type-checked`
-- Install [eslint-plugin-react](https://github.com/jsx-eslint/eslint-plugin-react) and add `plugin:react/recommended` & `plugin:react/jsx-runtime` to the `extends` list
+## Deadline
+Form deadline: 2026-12-09 (Wed) 23:59 JST. Demo Day: 2026-12-12.
