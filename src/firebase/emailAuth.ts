@@ -31,6 +31,12 @@ export async function signOutCurrentUser() {
   return signOut(requireAuth());
 }
 
+/** ログイン中ユーザーの Firebase ID トークン（未ログインなら null）。値はログに出さないこと。 */
+export async function getCurrentIdToken(): Promise<string | null> {
+  const user = firebaseAuth?.currentUser;
+  return user ? user.getIdToken() : null;
+}
+
 // 設定が無い場合は監視しない（呼び出し側は isFirebaseConfigured で判定する）
 export function watchAuthState(onChange: (user: User | null) => void, onError: () => void) {
   if (!firebaseAuth) return () => {};

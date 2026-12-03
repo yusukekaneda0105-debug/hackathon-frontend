@@ -1,35 +1,20 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import "./App.css";
 import AuthDialog, { type AuthMode } from "./components/marketplace/AuthDialog";
+import ListingDialog from "./components/marketplace/ListingDialog";
+import ProductDetailModal from "./components/marketplace/ProductDetailModal";
+import { CATEGORIES, CONDITION_LABELS, productArt, yen } from "./components/marketplace/display";
 import { useAuthUser } from "./hooks/useAuthUser";
 import { authErrorMessage, missingFirebaseEnv, signOutCurrentUser } from "./firebase/emailAuth";
+import { apiErrorMessage, isAbortError } from "./api/client";
+import { listProducts, type Product } from "./api/marketplace";
 
-type Product = {
-  id: number;
-  title: string;
-  category: string;
-  condition: string;
-  price: number;
-  seller: string;
-  mark: string;
-  color: string;
-  detail: string;
-};
+const FILTERS = ["すべて", ...CATEGORIES];
 
-const products: Product[] = [
-  { id: 1, title: "大学の力学 第3版", category: "教科書・参考書", condition: "良好", price: 900, seller: "物理学科 3年", mark: "📘", color: "blue", detail: "書き込みは数ページだけ。授業で使った定番の力学テキストです。" },
-  { id: 2, title: "関数電卓 fx-JP900", category: "電卓・文具", condition: "美品", price: 1800, seller: "工学部 2年", mark: "🧮", color: "mint", detail: "動作確認済み。ケースと説明書が付属します。" },
-  { id: 3, title: "USB-C 7-in-1 ハブ", category: "PC周辺機器", condition: "良好", price: 1200, seller: "理学部 4年", mark: "🔌", color: "orange", detail: "HDMI、USB-A、SDカード対応。買い替えのため出品します。" },
-  { id: 4, title: "線形代数の演習ノート", category: "教科書・参考書", condition: "使用感あり", price: 500, seller: "理学部 2年", mark: "📝", color: "pink", detail: "解答の書き込みがあります。演習問題を解くときの参考にどうぞ。" },
-  { id: 5, title: "ワイヤレスマウス", category: "PC周辺機器", condition: "美品", price: 1500, seller: "経済学部 3年", mark: "🖱️", color: "lavender", detail: "Bluetooth接続、動作良好。予備の単三電池もお付けします。" },
-  { id: 6, title: "統計学入門", category: "教科書・参考書", condition: "良好", price: 700, seller: "教養学部 2年", mark: "📗", color: "yellow", detail: "目立った汚れはありません。基礎から学ぶ方向けです。" },
-];
-
-const categories = ["すべて", "教科書・参考書", "電卓・文具", "PC周辺機器"];
-
-function yen(value: number) {
-  return new Intl.NumberFormat("ja-JP").format(value);
-}
+type ProductsState =
+  | { state: "loading" }
+  | { state: "ready"; items: Product[] }
+  | { state: "error"; message: string };
 
 export default function App() {
   const [category, setCategory] = useState("すべて");
@@ -39,6 +24,36 @@ export default function App() {
   const [authMode, setAuthMode] = useState<AuthMode | null>(null);
   const [notice, setNotice] = useState<{ kind: "success" | "error"; text: string } | null>(null);
   const [signingOut, setSigningOut] = useState(false);
+  const [products, setProducts] = useState<ProductsState>({ state: "loading" });
+  const [reloadKey, setReloadKey] = useState(0);
+  const [listingOpen, setListingOpen] = useState(false);
+
+  const reloadProducts = useCallback(() => setReloadKey((key) => key + 1), []);
+
+  // 商品一覧を API から取得する（初回・再読み込み・出品/購入の後）
+  useEffect(() => {
+    const controller = new AbortController();
+    setProducts((current) => current.state === "ready" ? current : { state: "loading" });
+    listProducts(controller.signal)
+      .then((items) => setProducts({ state: "ready", items }))
+      .catch((error) => { if (!isAbortError(error)) setProducts({ state: "error", message: apiErrorMessage(error, "load") }); });
+    return () => controller.abort();
+  }, [reloadKey]);
+
+  // ログアウトしたら出品フォームを閉じる
+  useEffect(() => {
+    if (status !== "signedIn") setListingOpen(false);
+  }, [status]);
+
+  function openListing() {
+    if (status === "signedIn") {
+      setSelected(null);
+      setListingOpen(true);
+    } else if (status !== "unconfigured") {
+      setNotice({ kind: "error", text: "出品するにはログインしてください。" });
+      openAuth("login");
+    }
+  }
 
   // お知らせは数秒後に自動で消す
   useEffect(() => {
@@ -64,11 +79,16 @@ export default function App() {
     }
   }
 
-  const visibleProducts = useMemo(() => products.filter((product) => {
-    const matchesCategory = category === "すべて" || product.category === category;
-    const matchesQuery = (product.title + product.category).toLowerCase().includes(query.trim().toLowerCase());
-    return matchesCategory && matchesQuery;
-  }), [category, query]);
+  const visibleProducts = useMemo(() => {
+    if (products.state !== "ready") return [];
+    const keyword = query.trim().toLowerCase();
+    return products.items.filter((product) => {
+      const matchesCategory = category === "すべて" || product.category === category;
+      const text = [product.title, product.category, product.brand ?? "", product.description].join(" ").toLowerCase();
+      return matchesCategory && text.includes(keyword);
+    });
+  }, [products, category, query]);
+  const hasAnyProduct = products.state === "ready" && products.items.length > 0;
 
   return (
     <div className="app-shell">
@@ -131,36 +151,64 @@ export default function App() {
         <section className="products-section" id="products">
           <div className="section-heading">
             <div><span className="section-kicker">FIND YOUR NEXT FAVORITE</span><h2>キャンパスで見つける、<br className="mobile-break" />ちょうどいい道具。</h2></div>
-            <label className="search-box"><span aria-hidden="true">⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="商品名・カテゴリで検索" aria-label="商品を検索" /></label>
+            <div className="section-tools">
+              <label className="search-box"><span aria-hidden="true">⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="商品名・カテゴリで検索" aria-label="商品を検索" /></label>
+              <button className="sell-action" onClick={openListing} disabled={status === "loading" || status === "unconfigured"}>＋ 出品する</button>
+            </div>
           </div>
           <div className="filter-row" role="group" aria-label="カテゴリで絞り込み">
-            {categories.map((item) => <button key={item} className={category === item ? "filter-chip active" : "filter-chip"} onClick={() => setCategory(item)}>{item}</button>)}
-            <span className="result-count">{visibleProducts.length} items</span>
+            {FILTERS.map((item) => <button key={item} className={category === item ? "filter-chip active" : "filter-chip"} onClick={() => setCategory(item)}>{item}</button>)}
+            {products.state === "ready" && <span className="result-count">{visibleProducts.length} items</span>}
           </div>
-          <div className="product-grid">
-            {visibleProducts.map((product) => (
-              <button className="product-card" key={product.id} onClick={() => setSelected(product)}>
-                <span className={"product-art " + product.color}><span className="product-emoji">{product.mark}</span><span className="condition-tag">{product.condition}</span></span>
-                <span className="product-info"><span className="product-category">{product.category}</span><strong>{product.title}</strong><span className="product-bottom"><b>¥{yen(product.price)}</b><small>{product.seller}</small></span></span>
-              </button>
-            ))}
-          </div>
-          {visibleProducts.length === 0 && <div className="empty-state">見つかりませんでした。別の言葉で検索してみてください。</div>}
-          <p className="mock-note">※表示中の商品は画面確認用のサンプルです。出品・購入・AI機能はこれからAPIと接続します。</p>
+          {products.state === "loading" && <div className="list-status" role="status"><span className="auth-spinner" aria-hidden="true" />商品を読み込んでいます…</div>}
+          {products.state === "error" && <div className="list-status error" role="alert">
+            <strong>商品を読み込めませんでした</strong>
+            <span>{products.message}</span>
+            <button className="header-link" onClick={reloadProducts}>もう一度読み込む</button>
+          </div>}
+          {products.state === "ready" && !hasAnyProduct && <div className="empty-state">まだ出品された商品がありません。最初の出品をしてみませんか？</div>}
+          {hasAnyProduct && visibleProducts.length === 0 && <div className="empty-state">見つかりませんでした。別の言葉やカテゴリで探してみてください。</div>}
+          {visibleProducts.length > 0 && <div className="product-grid">
+            {visibleProducts.map((product) => {
+              const art = productArt(product);
+              const isOwn = user !== null && product.seller_uid === user.uid;
+              return (
+                <button className={"product-card" + (product.status === "sold" ? " sold" : "")} key={product.id} onClick={() => setSelected(product)}>
+                  <span className={"product-art " + art.color}>
+                    {product.image_url ? <img className="product-photo" src={product.image_url} alt="" loading="lazy" /> : <span className="product-emoji">{art.mark}</span>}
+                    <span className="condition-tag">{CONDITION_LABELS[product.condition]}</span>
+                    {product.status === "sold" && <b className="sold-badge">SOLD</b>}
+                  </span>
+                  <span className="product-info"><span className="product-category">{product.category}</span><strong>{product.title}</strong><span className="product-bottom"><b>¥{yen(product.price_yen)}</b><small>{isOwn ? "あなたの出品" : "学生ユーザー"}</small></span></span>
+                </button>
+              );
+            })}
+          </div>}
+          <p className="mock-note">※ 購入は模擬購入です。決済は行われません。価格の目安と似ている商品は機械学習による参考情報です。</p>
         </section>
       </main>
 
       <footer className="site-footer"><a className="brand footer-brand" href="#"><span className="brand-mark">re</span><span>campus</span></a><span>まだ使えるを、次の学生へ。</span><small>© 2026 Re:Campus — 仮名称</small></footer>
 
-      {selected && <div className="modal-backdrop" onClick={() => setSelected(null)} role="presentation">
-        <section className="product-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" onClick={(event) => event.stopPropagation()}>
-          <button className="modal-close" aria-label="閉じる" onClick={() => setSelected(null)}>×</button>
-          <div className={"modal-art " + selected.color}><span>{selected.mark}</span></div>
-          <div className="modal-content"><span className="product-category">{selected.category} · {selected.condition}</span><h2 id="modal-title">{selected.title}</h2><strong className="modal-price">¥{yen(selected.price)}</strong><p>{selected.detail}</p><div className="seller-line"><span className="seller-avatar">{selected.seller.slice(0, 1)}</span><span>{selected.seller}<small>学生ユーザー</small></span></div><button className="modal-primary" onClick={() => setSelected(null)}>閉じる</button>{status === "signedIn"
-              ? <small className="modal-caption">ログイン中です。購入機能は次のステップで接続します。</small>
-              : <small className="modal-caption">購入にはログインが必要です。<button type="button" className="inline-link" onClick={() => openAuth("login")}>ログイン</button>／<button type="button" className="inline-link" onClick={() => openAuth("signup")}>新規登録</button></small>}</div>
-        </section>
-      </div>}
+      {selected && <ProductDetailModal
+        initial={selected}
+        authStatus={status}
+        currentUid={user?.uid ?? null}
+        onClose={() => setSelected(null)}
+        onRequireLogin={() => openAuth("login")}
+        onOpenProduct={(product) => setSelected(product)}
+        onProductChanged={reloadProducts}
+      />}
+
+      {listingOpen && <ListingDialog
+        onClose={() => setListingOpen(false)}
+        onCreated={(product) => {
+          setListingOpen(false);
+          setNotice({ kind: "success", text: "出品しました。" });
+          reloadProducts();
+          setSelected(product);
+        }}
+      />}
 
       {authMode && <AuthDialog
         initialMode={authMode}
