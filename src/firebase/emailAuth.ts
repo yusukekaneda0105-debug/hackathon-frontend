@@ -8,26 +8,40 @@ import {
   type User,
 } from "firebase/auth";
 import { FirebaseError } from "firebase/app";
-import { authApp } from "./config";
+import { firebaseAuth, isFirebaseConfigured, missingFirebaseEnv } from "./config";
 
-export function signUpWithEmail(email: string, password: string) {
-  return createUserWithEmailAndPassword(authApp, email.trim(), password);
+export { isFirebaseConfigured, missingFirebaseEnv };
+
+class FirebaseNotConfiguredError extends Error {}
+
+function requireAuth() {
+  if (!firebaseAuth) throw new FirebaseNotConfiguredError();
+  return firebaseAuth;
 }
 
-export function signInWithEmail(email: string, password: string) {
-  return signInWithEmailAndPassword(authApp, email.trim(), password);
+export async function signUpWithEmail(email: string, password: string) {
+  return createUserWithEmailAndPassword(requireAuth(), email.trim(), password);
 }
 
-export function signOutCurrentUser() {
-  return signOut(authApp);
+export async function signInWithEmail(email: string, password: string) {
+  return signInWithEmailAndPassword(requireAuth(), email.trim(), password);
 }
 
+export async function signOutCurrentUser() {
+  return signOut(requireAuth());
+}
+
+// 設定が無い場合は監視しない（呼び出し側は isFirebaseConfigured で判定する）
 export function watchAuthState(onChange: (user: User | null) => void, onError: () => void) {
-  return onAuthStateChanged(authApp, onChange, onError);
+  if (!firebaseAuth) return () => {};
+  return onAuthStateChanged(firebaseAuth, onChange, onError);
 }
 
 // Firebase のエラーコードを、画面に出せる日本語メッセージに変換する。
 export function authErrorMessage(error: unknown): string {
+  if (error instanceof FirebaseNotConfiguredError) {
+    return "ログイン機能の設定（Firebase の環境変数）が未完了です。管理者に確認してください。";
+  }
   const code = error instanceof FirebaseError ? error.code : "";
   switch (code) {
     case "auth/invalid-email":

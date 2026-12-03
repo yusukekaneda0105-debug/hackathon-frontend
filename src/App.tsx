@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import "./App.css";
 import AuthDialog, { type AuthMode } from "./components/marketplace/AuthDialog";
 import { useAuthUser } from "./hooks/useAuthUser";
-import { authErrorMessage, signOutCurrentUser } from "./firebase/emailAuth";
+import { authErrorMessage, missingFirebaseEnv, signOutCurrentUser } from "./firebase/emailAuth";
 
 type Product = {
   id: number;
@@ -87,6 +87,7 @@ export default function App() {
         <div className="header-auth" aria-live="polite">
           {status === "loading" && <span className="auth-status muted"><span className="auth-spinner" aria-hidden="true" />確認中…</span>}
           {status === "error" && <span className="auth-status error">ログイン状態を取得できません</span>}
+          {status === "unconfigured" && <span className="auth-status error" title={"未設定: " + missingFirebaseEnv.join(", ")}>ログイン設定が未完了です</span>}
           {status === "signedOut" && <>
             <button className="header-link" onClick={() => openAuth("login")}>ログイン</button>
             <button className="header-action" onClick={() => openAuth("signup")}>新規登録 <span aria-hidden="true">↗</span></button>
