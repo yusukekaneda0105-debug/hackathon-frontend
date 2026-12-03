@@ -186,3 +186,18 @@ a { color: inherit; text-decoration: none; }
   .similar-list { grid-template-columns: 1fr; }
   .form-row { grid-template-columns: 1fr; }
 }
+
+/* ===== ML explanations ===== */
+.ml-badge { display: inline-block; margin-left: 6px; padding: 3px 7px; border-radius: 99px; color: #5d816d; background: #e4ece2; font-size: 9px; font-weight: 700; letter-spacing: .3px; vertical-align: middle; }
+.similar-head { display: flex; align-items: center; gap: 4px; margin-bottom: 6px; }
+.similar-head h3 { margin: 0; }
+.similar-method { margin: 0 0 12px; color: #6d766e; font-size: 11px; line-height: 1.7; }
+.similar-status.error { flex-wrap: wrap; justify-content: space-between; gap: 10px; }
+.similar-status.error .header-link { padding: 6px 12px; font-size: 11px; }
+.reason-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.reason-chip { padding: 2px 6px; border-radius: 99px; color: #5b6b60; background: #f0efe7; font-size: 9px; white-space: nowrap; }
+.similar-card { align-items: flex-start; }
+.ml-footnote { display: block; margin-top: 10px; color: #8a918a; font-size: 10px; line-height: 1.6; }
+.estimate-label { color: #758278; font-size: 10px; font-weight: 700; }
+.estimate-box .ml-footnote { margin-top: 2px; }
+.ml-badge.muted { color: #7d6a4a; background: #f2ecdf; }

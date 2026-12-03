@@ -32,9 +32,9 @@ export async function signOutCurrentUser() {
 }
 
 /** ログイン中ユーザーの Firebase ID トークン（未ログインなら null）。値はログに出さないこと。 */
-export async function getCurrentIdToken(): Promise<string | null> {
+export async function getCurrentIdToken(forceRefresh = false): Promise<string | null> {
   const user = firebaseAuth?.currentUser;
-  return user ? user.getIdToken() : null;
+  return user ? user.getIdToken(forceRefresh) : null;
 }
 
 // 設定が無い場合は監視しない（呼び出し側は isFirebaseConfigured で判定する）

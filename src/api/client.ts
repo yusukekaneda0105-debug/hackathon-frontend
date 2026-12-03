@@ -31,11 +31,23 @@ type RequestOptions = {
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   if (!isApiConfigured) throw new ApiError("config", null, null);
+  try {
+    return await sendOnce<T>(path, options, false);
+  } catch (error) {
+    // 401 は ID トークンの期限切れの可能性があるため、トークンを更新して1回だけ再送する。
+    // バックエンドは認証を処理より先に確認するので、再送しても二重に出品・購入されない。
+    if (options.auth && error instanceof ApiError && error.status === 401) {
+      return sendOnce<T>(path, options, true);
+    }
+    throw error;
+  }
+}
 
+async function sendOnce<T>(path: string, options: RequestOptions, forceRefreshToken: boolean): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" };
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
   if (options.auth) {
-    const token = await getCurrentIdToken();
+    const token = await getCurrentIdToken(forceRefreshToken);
     if (!token) throw new ApiError("auth", null, null);
     headers.Authorization = `Bearer ${token}`;
   }
@@ -92,6 +104,9 @@ export function apiErrorMessage(error: unknown, context: "load" | "detail" | "si
     case "network":
       return "サーバーに接続できませんでした。APIが起動しているか、通信環境を確認してください。";
     case "timeout":
+      // 送信済みの出品・購入は、応答が届かなくてもサーバー側で完了している可能性がある
+      if (context === "purchase") return "サーバーの応答がなく、購入が完了したか確認できませんでした。商品の状態（SOLD表示）を確認してから、必要なら再度お試しください。";
+      if (context === "create") return "サーバーの応答がなく、出品が完了したか確認できませんでした。商品一覧を確認してから、必要なら再度お試しください。";
       return "サーバーの応答がありません（タイムアウト）。時間をおいて再度お試しください。";
     case "auth":
       return "ログインが必要です。ログインしてから再度お試しください。";
@@ -114,9 +129,11 @@ export function apiErrorMessage(error: unknown, context: "load" | "detail" | "si
       : [];
     return fields.length ? `入力内容を確認してください（${fields.join("、")}）。` : "入力内容を確認してください。";
   }
-  if (status === 503) return context === "estimate"
-    ? "価格予測モデルを現在利用できません。"
-    : "サーバーの設定が未完了のため処理できません（認証設定など）。";
+  if (status === 503) {
+    if (context === "estimate") return "価格予測モデルを現在利用できません。";
+    if (context === "create" || context === "purchase") return "サーバー側の認証またはデータベースの設定に問題があり、処理できませんでした。";
+    return "サーバー側のデータベース設定に問題があり、読み込めませんでした。";
+  }
   if (status >= 500) return "サーバーでエラーが発生しました。時間をおいて再度お試しください。";
   return `処理に失敗しました（エラー ${status}）。`;
 }

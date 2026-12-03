@@ -144,7 +144,7 @@ export default function App() {
 
         <section className="promise-strip" id="about">
           <div><span className="promise-icon">↗</span><p><strong>学生の道具に特化</strong><small>学びに必要なものを探しやすく</small></p></div>
-          <div><span className="promise-icon">◎</span><p><strong>価格選びをサポート</strong><small>出品時の価格目安をめざします</small></p></div>
+          <div><span className="promise-icon">◎</span><p><strong>価格選びをサポート</strong><small>出品時に参考価格の目安を表示</small></p></div>
           <div><span className="promise-icon">⟳</span><p><strong>次の持ち主へ循環</strong><small>使わなくなったものを活かす</small></p></div>
         </section>
 
@@ -184,7 +184,7 @@ export default function App() {
               );
             })}
           </div>}
-          <p className="mock-note">※ 購入は模擬購入です。決済は行われません。価格の目安と似ている商品は機械学習による参考情報です。</p>
+          <p className="mock-note">※ 購入は模擬購入です。決済は行われません。参考価格と似ている商品は、架空の参考データで学習した機械学習モデルによる参考情報です。</p>
         </section>
       </main>
 

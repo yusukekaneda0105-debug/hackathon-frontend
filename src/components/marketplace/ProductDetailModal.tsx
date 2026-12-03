@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ApiError, apiErrorMessage, isAbortError } from "../../api/client";
 import { getProduct, getSimilarProducts, purchaseProduct, type Product, type Purchase, type SimilarProducts } from "../../api/marketplace";
 import type { AuthStatus } from "../../hooks/useAuthUser";
@@ -23,35 +23,56 @@ type PurchaseStep =
   | { step: "done"; purchase: Purchase }
   | { step: "error"; message: string };
 
-const METHOD_LABELS: Record<SimilarProducts["method"], string> = {
-  cluster: "教師なし学習（K-means）で同じグループに分類された商品",
-  category_fallback: "同じカテゴリで価格が近い商品（グループ内に候補がないため）",
+/** API の method ごとの説明（API_CONTRACT.md の定義に沿う） */
+const METHOD_EXPLANATIONS: Record<SimilarProducts["method"], string> = {
+  cluster: "教師なし学習（K-means）で、この商品と同じグループに分類された販売中の商品を、特徴が近い順に表示しています。",
+  category_fallback: "同じグループに候補がなかったため、同じカテゴリの販売中の商品を価格が近い順に表示しています（グループ分けは使っていません）。",
   none: "",
 };
+
+/** API が返した商品情報だけを使って、表示中の商品との共通点・違いを並べる */
+function comparison(target: Product, item: Product): string[] {
+  const notes: string[] = [];
+  notes.push(item.category === target.category ? "同じカテゴリ" : `カテゴリ：${item.category}`);
+  const diff = Math.abs(item.price_yen - target.price_yen);
+  notes.push(diff === 0 ? "同じ価格" : `価格差 ¥${yen(diff)}`);
+  notes.push(item.condition === target.condition ? `状態も${CONDITION_LABELS[item.condition]}` : `状態：${CONDITION_LABELS[item.condition]}`);
+  if (item.brand && target.brand && item.brand.toLowerCase() === target.brand.toLowerCase()) notes.push("同じブランド");
+  return notes;
+}
 
 export default function ProductDetailModal({ initial, authStatus, currentUid, onClose, onRequireLogin, onOpenProduct, onProductChanged }: Props) {
   const [product, setProduct] = useState<Product>(initial);
   const [detail, setDetail] = useState<Load<Product>>({ state: "loading" });
   const [similar, setSimilar] = useState<Load<SimilarProducts>>({ state: "loading" });
+  const [similarKey, setSimilarKey] = useState(0);
   const [purchase, setPurchase] = useState<PurchaseStep>({ step: "idle" });
 
-  // 商品が切り替わったら、最新の詳細と類似商品を API から取り直す
+  const loadDetail = useCallback((id: number, signal?: AbortSignal) => {
+    setDetail({ state: "loading" });
+    getProduct(id, signal)
+      .then((data) => { setProduct(data); setDetail({ state: "ready", data }); })
+      .catch((error) => { if (!isAbortError(error)) setDetail({ state: "error", message: apiErrorMessage(error, "detail") }); });
+  }, []);
+
+  // 商品が切り替わったら、最新の詳細を API から取り直す
   useEffect(() => {
     const controller = new AbortController();
     setProduct(initial);
-    setDetail({ state: "loading" });
-    setSimilar({ state: "loading" });
     setPurchase({ step: "idle" });
+    loadDetail(initial.id, controller.signal);
+    return () => controller.abort();
+  }, [initial, loadDetail]);
 
-    getProduct(initial.id, controller.signal)
-      .then((data) => { setProduct(data); setDetail({ state: "ready", data }); })
-      .catch((error) => { if (!isAbortError(error)) setDetail({ state: "error", message: apiErrorMessage(error, "detail") }); });
+  // 類似商品（商品の切り替え時と「再試行」時）
+  useEffect(() => {
+    const controller = new AbortController();
+    setSimilar({ state: "loading" });
     getSimilarProducts(initial.id, controller.signal)
       .then((data) => setSimilar({ state: "ready", data }))
       .catch((error) => { if (!isAbortError(error)) setSimilar({ state: "error", message: apiErrorMessage(error, "similar") }); });
-
     return () => controller.abort();
-  }, [initial]);
+  }, [initial, similarKey]);
 
   const art = productArt(product);
   const isSold = product.status === "sold";
@@ -71,6 +92,10 @@ export default function ProductDetailModal({ initial, authStatus, currentUid, on
       if (error instanceof ApiError && error.status === 409) {
         setProduct((current) => ({ ...current, status: "sold" }));
         onProductChanged();
+      } else if (error instanceof ApiError && (error.kind === "timeout" || error.kind === "network")) {
+        // 完了したか分からないので、最新の状態を取り直す（成功とは表示しない）
+        loadDetail(product.id);
+        onProductChanged();
       }
     }
   }
@@ -86,10 +111,11 @@ export default function ProductDetailModal({ initial, authStatus, currentUid, on
         </div>
       );
     }
+    const purchaseError = purchase.step === "error" ? <p className="auth-error" role="alert">{purchase.message}</p> : null;
     if (detail.state === "error") {
-      return <button className="modal-primary" disabled>購入できません</button>;
+      return <>{purchaseError}<button className="modal-primary" disabled>購入できません</button></>;
     }
-    if (isSold) return <button className="modal-primary" disabled>SOLD（売り切れ）</button>;
+    if (isSold) return <>{purchaseError}<button className="modal-primary" disabled>SOLD（売り切れ）</button></>;
     if (authStatus === "unconfigured") return <button className="modal-primary" disabled>ログイン設定が未完了です</button>;
     if (authStatus !== "signedIn") {
       return <>
@@ -102,10 +128,10 @@ export default function ProductDetailModal({ initial, authStatus, currentUid, on
       return (
         <div className="purchase-confirm">
           <p>¥{yen(product.price_yen)} で購入しますか？<small>模擬購入のため、決済は発生しません。</small></p>
-          {purchase.step === "error" && <p className="auth-error" role="alert">{purchase.message}</p>}
+          {purchaseError}
           <div className="purchase-buttons">
             <button className="modal-secondary" onClick={() => setPurchase({ step: "idle" })} disabled={busy}>やめる</button>
-            <button className="modal-primary" onClick={confirmPurchase} disabled={busy || isSold}>{busy ? "購入処理中…" : "購入を確定する"}</button>
+            <button className="modal-primary" onClick={confirmPurchase} disabled={busy || detail.state === "loading"}>{busy ? "購入処理中…" : "購入を確定する"}</button>
           </div>
         </div>
       );
@@ -134,24 +160,41 @@ export default function ProductDetailModal({ initial, authStatus, currentUid, on
           {renderPurchaseArea()}
         </div>
 
-        <div className="similar-section">
-          <h3>似ている商品</h3>
+        <div className="similar-section" aria-live="polite">
+          <div className="similar-head">
+            <h3>似ている商品</h3>
+            {similar.state === "ready" && similar.data.method === "cluster" && <span className="ml-badge">教師なし学習</span>}
+            {similar.state === "ready" && similar.data.method === "category_fallback" && <span className="ml-badge muted">カテゴリと価格で代替表示</span>}
+          </div>
           {similar.state === "loading" && <p className="similar-status"><span className="auth-spinner" aria-hidden="true" />似ている商品を探しています…</p>}
-          {similar.state === "error" && <p className="similar-status error">{similar.message}</p>}
-          {similar.state === "ready" && similar.data.items.length === 0 && <p className="similar-status">似ている販売中の商品はまだありません。</p>}
+          {similar.state === "error" && <div className="similar-status error">
+            <span>似ている商品を取得できませんでした。{similar.message}</span>
+            <button className="header-link" onClick={() => setSimilarKey((key) => key + 1)}>再試行</button>
+          </div>}
+          {similar.state === "ready" && similar.data.items.length === 0 && <p className="similar-status">似ている販売中の商品は、いまのところ見つかりませんでした。</p>}
           {similar.state === "ready" && similar.data.items.length > 0 && <>
-            <small className="similar-method">{METHOD_LABELS[similar.data.method]}{similar.data.model_version ? `（${similar.data.model_version}）` : ""}</small>
+            <p className="similar-method">{METHOD_EXPLANATIONS[similar.data.method]}</p>
             <div className="similar-list">
               {similar.data.items.map((item) => {
                 const itemArt = productArt(item);
                 return (
                   <button key={item.id} className="similar-card" onClick={() => onOpenProduct(item)} disabled={busy}>
                     <span className={"similar-art " + itemArt.color}>{itemArt.mark}</span>
-                    <span className="similar-info"><strong>{item.title}</strong><small>{CONDITION_LABELS[item.condition]} · ¥{yen(item.price_yen)}</small></span>
+                    <span className="similar-info">
+                      <strong>{item.title}</strong>
+                      <small>¥{yen(item.price_yen)}</small>
+                      <span className="reason-chips" aria-label="この商品との比較">
+                        {comparison(product, item).map((note) => <span key={note} className="reason-chip">{note}</span>)}
+                      </span>
+                    </span>
                   </button>
                 );
               })}
             </div>
+            <small className="ml-footnote">
+              {similar.data.method === "cluster" && similar.data.model_version ? `グループ分けのモデル（${similar.data.model_version}）は、手作業で作成した少数の架空の参考データで学習したものです。` : ""}
+              タグは、表示中の商品とのカテゴリ・価格・状態の比較です。
+            </small>
           </>}
         </div>
       </section>

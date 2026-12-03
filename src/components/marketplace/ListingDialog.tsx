@@ -109,22 +109,24 @@ export default function ListingDialog({ onClose, onCreated }: Props) {
             <textarea value={description} onChange={(e) => setDescription(e.target.value)} maxLength={4000} rows={3} placeholder="書き込みの有無、付属品など" disabled={submitting} />
           </label>
 
-          <div className="estimate-box">
+          <div className="estimate-box" aria-live="polite">
             <div className="estimate-head">
-              <span>AIによる価格の目安</span>
+              <span>参考価格の目安 <span className="ml-badge">教師あり学習</span></span>
               <button type="button" className="header-link" onClick={handleEstimate} disabled={submitting || estimate.state === "loading"}>
                 {estimate.state === "loading" ? "計算中…" : estimate.state === "ready" ? "再計算" : "目安を見る"}
               </button>
             </div>
-            {estimate.state === "idle" && <small>商品名・カテゴリ・ブランド・状態から、学習済みモデルが中古価格の目安を出します。</small>}
-            {estimate.state === "error" && <p className="auth-error" role="alert">{estimate.message}</p>}
+            {estimate.state === "idle" && <small>商品名・カテゴリ・ブランド・状態を入力して「目安を見る」を押すと、機械学習モデルが中古価格の参考値を返します。希望価格や説明文は使いません。</small>}
+            {estimate.state === "loading" && <small className="inline-status"><span className="auth-spinner" aria-hidden="true" />参考価格を計算しています…</small>}
+            {estimate.state === "error" && <p className="auth-error" role="alert">参考価格を取得できませんでした。{estimate.message} 目安がなくても出品はできます。</p>}
             {estimate.state === "ready" && <>
+              <span className="estimate-label">参考価格</span>
               <strong className="estimate-price">¥{yen(estimate.data.estimated_price_yen)}</strong>
-              <small>目安の幅：¥{yen(estimate.data.range_low_yen)} 〜 ¥{yen(estimate.data.range_high_yen)}（{estimate.data.model_version}）</small>
-              {!estimate.data.category_seen && <small className="estimate-warn">このカテゴリは学習データにないため、目安の信頼性は低めです。</small>}
+              <small>参考の価格帯：¥{yen(estimate.data.range_low_yen)} 〜 ¥{yen(estimate.data.range_high_yen)}</small>
+              {!estimate.data.category_seen && <small className="estimate-warn">このカテゴリは学習データに含まれていないため、目安としての信頼性はさらに低くなります。</small>}
               {estimateIsStale && <small className="estimate-warn">入力が変わりました。「再計算」で目安を更新できます。</small>}
-              <small>参考値であり、価格を保証するものではありません。希望価格は自由に決められます。</small>
-              <button type="button" className="inline-link" onClick={() => setPrice(String(estimate.data.estimated_price_yen))} disabled={submitting}>この目安を希望価格に入れる</button>
+              <small className="ml-footnote">これは参考値で、売れる価格を保証するものではありません。モデル（{estimate.data.model_version}）は、手作業で作成した少数の架空の参考データで学習しており、実際の取引データは使っていません。希望価格は自由に決められます。</small>
+              <button type="button" className="inline-link" onClick={() => setPrice(String(estimate.data.estimated_price_yen))} disabled={submitting}>この参考価格を希望価格に入れる</button>
             </>}
           </div>
 
