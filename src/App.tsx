@@ -1,5 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import "./App.css";
+import AuthDialog, { type AuthMode } from "./components/marketplace/AuthDialog";
+import { useAuthUser } from "./hooks/useAuthUser";
+import { authErrorMessage, missingFirebaseEnv, signOutCurrentUser } from "./firebase/emailAuth";
 
 type Product = {
   id: number;
@@ -32,6 +35,34 @@ export default function App() {
   const [category, setCategory] = useState("すべて");
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<Product | null>(null);
+  const { user, status } = useAuthUser();
+  const [authMode, setAuthMode] = useState<AuthMode | null>(null);
+  const [notice, setNotice] = useState<{ kind: "success" | "error"; text: string } | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
+
+  // お知らせは数秒後に自動で消す
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  function openAuth(mode: AuthMode) {
+    setSelected(null);
+    setAuthMode(mode);
+  }
+
+  async function handleSignOut() {
+    setSigningOut(true);
+    try {
+      await signOutCurrentUser();
+      setNotice({ kind: "success", text: "ログアウトしました。" });
+    } catch (err) {
+      setNotice({ kind: "error", text: authErrorMessage(err) });
+    } finally {
+      setSigningOut(false);
+    }
+  }
 
   const visibleProducts = useMemo(() => products.filter((product) => {
     const matchesCategory = category === "すべて" || product.category === category;
@@ -49,10 +80,27 @@ export default function App() {
           <a href="#products">商品を探す</a>
           <a href="#about">このサービスについて</a>
         </nav>
-        <button className="header-action" onClick={() => document.getElementById("products")?.scrollIntoView({ behavior: "smooth" })}>
-          商品を見る <span aria-hidden="true">↗</span>
+        <div className="header-actions">
+        <button className="header-browse" onClick={() => document.getElementById("products")?.scrollIntoView({ behavior: "smooth" })}>
+          商品を見る <span aria-hidden="true">↓</span>
         </button>
+        <div className="header-auth" aria-live="polite">
+          {status === "loading" && <span className="auth-status muted"><span className="auth-spinner" aria-hidden="true" />確認中…</span>}
+          {status === "error" && <span className="auth-status error">ログイン状態を取得できません</span>}
+          {status === "unconfigured" && <span className="auth-status error" title={"未設定: " + missingFirebaseEnv.join(", ")}>ログイン設定が未完了です</span>}
+          {status === "signedOut" && <>
+            <button className="header-link" onClick={() => openAuth("login")}>ログイン</button>
+            <button className="header-action" onClick={() => openAuth("signup")}>新規登録 <span aria-hidden="true">↗</span></button>
+          </>}
+          {status === "signedIn" && user && <>
+            <span className="auth-status" title={user.email ?? undefined}><span className="auth-dot" aria-hidden="true" /><span className="auth-email">{user.email}</span></span>
+            <button className="header-link" onClick={handleSignOut} disabled={signingOut}>{signingOut ? "ログアウト中…" : "ログアウト"}</button>
+          </>}
+        </div>
+        </div>
       </header>
+
+      {notice && <div className={"auth-notice " + notice.kind} role="status">{notice.text}</div>}
 
       <main>
         <section className="hero">
@@ -108,9 +156,17 @@ export default function App() {
         <section className="product-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" onClick={(event) => event.stopPropagation()}>
           <button className="modal-close" aria-label="閉じる" onClick={() => setSelected(null)}>×</button>
           <div className={"modal-art " + selected.color}><span>{selected.mark}</span></div>
-          <div className="modal-content"><span className="product-category">{selected.category} · {selected.condition}</span><h2 id="modal-title">{selected.title}</h2><strong className="modal-price">¥{yen(selected.price)}</strong><p>{selected.detail}</p><div className="seller-line"><span className="seller-avatar">{selected.seller.slice(0, 1)}</span><span>{selected.seller}<small>学生ユーザー</small></span></div><button className="modal-primary" onClick={() => setSelected(null)}>閉じる</button><small className="modal-caption">購入にはログインが必要です（認証機能を接続予定）</small></div>
+          <div className="modal-content"><span className="product-category">{selected.category} · {selected.condition}</span><h2 id="modal-title">{selected.title}</h2><strong className="modal-price">¥{yen(selected.price)}</strong><p>{selected.detail}</p><div className="seller-line"><span className="seller-avatar">{selected.seller.slice(0, 1)}</span><span>{selected.seller}<small>学生ユーザー</small></span></div><button className="modal-primary" onClick={() => setSelected(null)}>閉じる</button>{status === "signedIn"
+              ? <small className="modal-caption">ログイン中です。購入機能は次のステップで接続します。</small>
+              : <small className="modal-caption">購入にはログインが必要です。<button type="button" className="inline-link" onClick={() => openAuth("login")}>ログイン</button>／<button type="button" className="inline-link" onClick={() => openAuth("signup")}>新規登録</button></small>}</div>
         </section>
       </div>}
+
+      {authMode && <AuthDialog
+        initialMode={authMode}
+        onClose={() => setAuthMode(null)}
+        onSuccess={(message) => { setAuthMode(null); setNotice({ kind: "success", text: message }); }}
+      />}
     </div>
   );
 }

@@ -83,3 +83,49 @@ a { color: inherit; text-decoration: none; }
   .product-modal { width: min(100%, 390px); grid-template-columns: 1fr; max-height: calc(100vh - 32px); overflow: auto; }.modal-art { min-height: 190px; }.modal-art span { font-size: 70px; }.modal-content { padding: 24px; }.modal-content p { min-height: auto; }
   .mobile-break { display: initial; }
 }
+
+/* ===== Auth (Firebase email/password) ===== */
+.header-actions { display: flex; align-items: center; gap: 14px; }
+.header-browse { border: 0; padding: 11px 4px; color: #47785e; background: transparent; font-size: 12px; font-weight: 700; }
+.header-browse span { margin-left: 5px; }
+.header-browse:hover { color: #294d3b; text-decoration: underline; }
+.header-auth { padding-left: 14px; border-left: 1px solid #e3e1d8; display: flex; align-items: center; gap: 10px; min-height: 40px; }
+.header-link { border: 1px solid #dcdcd2; border-radius: 999px; padding: 11px 17px; color: #294d3b; background: transparent; font-size: 12px; font-weight: 700; }
+.header-link:hover { background: #eff3eb; }
+.header-link:disabled, .header-action:disabled { opacity: .6; cursor: default; }
+.auth-status { display: inline-flex; align-items: center; gap: 8px; max-width: 220px; color: #3f5b4a; font-size: 12px; }
+.auth-status.muted { color: #8a918a; }
+.auth-status.error { color: #a5432f; }
+.auth-email { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.auth-dot { flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; background: #5d9a6e; box-shadow: 0 0 0 3px #e4ece2; }
+.auth-spinner { width: 12px; height: 12px; border: 2px solid #d5dbd3; border-top-color: #47785e; border-radius: 50%; animation: auth-spin .8s linear infinite; }
+@keyframes auth-spin { to { transform: rotate(360deg); } }
+.auth-notice { position: fixed; z-index: 20; top: 92px; left: 50%; transform: translateX(-50%); padding: 11px 18px; border-radius: 10px; font-size: 12px; font-weight: 600; box-shadow: 0 10px 24px #14251b22; }
+.auth-notice.success { color: #24543a; background: #e4efe2; border: 1px solid #c7dcc4; }
+.auth-notice.error { color: #8a3422; background: #f7e4de; border: 1px solid #ecc8bd; }
+.auth-modal { position: relative; width: min(100%, 400px); padding: 34px 30px 26px; border-radius: 15px; background: #fffefa; box-shadow: 0 24px 70px #14251b40; }
+.auth-modal h2 { margin: 8px 0 18px; font-size: 22px; letter-spacing: -.03em; }
+.auth-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-bottom: 20px; border-radius: 10px; background: #f0efe7; }
+.auth-tabs button { padding: 9px; border: 0; border-radius: 7px; color: #6d766e; background: transparent; font-size: 12px; font-weight: 600; }
+.auth-tabs button.active { color: #233e32; background: #fffefa; box-shadow: 0 2px 6px #30413114; }
+.auth-form { display: flex; flex-direction: column; gap: 14px; }
+.auth-form label { display: flex; flex-direction: column; gap: 6px; color: #526556; font-size: 11px; font-weight: 600; }
+.auth-form label small { margin-left: 4px; color: #9a9e97; font-weight: 400; }
+.auth-form input { height: 42px; padding: 0 12px; border: 1px solid #e0ded4; border-radius: 8px; color: #283b30; background: white; font-size: 13px; outline: 0; }
+.auth-form input:focus { border-color: #6e9b78; box-shadow: 0 0 0 3px #e4ece2; }
+.auth-form input:disabled { background: #f6f5f0; }
+.auth-error { margin: 0; padding: 10px 12px; border-radius: 8px; color: #8a3422; background: #f7e4de; font-size: 11px; line-height: 1.6; }
+.auth-form .modal-primary { margin-top: 4px; }
+.modal-primary:disabled { opacity: .65; cursor: default; }
+.inline-link { padding: 0; border: 0; color: #355c45; background: none; font-size: inherit; font-weight: 700; text-decoration: underline; }
+@media (max-width: 640px) {
+  .header-actions { gap: 6px; }.header-browse { padding: 9px 2px; font-size: 10px; }.header-browse span { display: none; }
+  .header-auth { gap: 6px; padding-left: 6px; }.header-action span { display: none; }.header-link { padding: 9px 12px; font-size: 10px; }
+  .auth-status { max-width: 90px; font-size: 10px; }
+}
+@media (max-width: 380px) {
+  .site-header { padding: 0 3.5%; }.brand { font-size: 15px; }.brand-mark { width: 24px; height: 24px; }
+  .header-link, .header-action { padding: 8px 9px; }
+  .auth-notice { top: 76px; width: calc(100% - 32px); text-align: center; }
+  .auth-modal { padding: 28px 22px 22px; }
+}
