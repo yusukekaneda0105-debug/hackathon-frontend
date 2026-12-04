@@ -81,3 +81,26 @@ export function estimatePrice(body: PriceEstimateInput, signal?: AbortSignal) {
 export function getSimilarProducts(id: number, signal?: AbortSignal) {
   return apiRequest<SimilarProducts>(`/api/v1/ml/similar-products?product_id=${id}&limit=6`, { signal });
 }
+
+
+export type DescriptionGenerateInput = {
+  title: string;
+  category: string;
+  condition: Condition;
+  brand?: string | null;
+  notes?: string | null;
+};
+
+export type GeneratedDescription = {
+  description: string;
+  model: string;
+};
+
+export function generateDescription(body: DescriptionGenerateInput) {
+  return apiRequest<GeneratedDescription>("/api/v1/ai/generate-description", {
+    method: "POST",
+    body,
+    auth: true,
+    timeoutMs: 45000,
+  });
+}

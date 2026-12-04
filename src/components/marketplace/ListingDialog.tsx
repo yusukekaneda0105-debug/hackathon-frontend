@@ -1,6 +1,6 @@
 import { FormEvent, useState } from "react";
 import { apiErrorMessage } from "../../api/client";
-import { createProduct, estimatePrice, type Condition, type PriceEstimate, type Product } from "../../api/marketplace";
+import { createProduct, estimatePrice, generateDescription, type Condition, type PriceEstimate, type Product } from "../../api/marketplace";
 import { CATEGORIES, CONDITION_LABELS, yen } from "./display";
 
 type Props = {
@@ -14,11 +14,19 @@ type EstimateState =
   | { state: "ready"; data: PriceEstimate; key: string }
   | { state: "error"; message: string };
 
+type DescriptionState =
+  | { state: "idle" }
+  | { state: "loading" }
+  | { state: "ready"; key: string; model: string }
+  | { state: "error"; message: string };
+
 const MAX_PRICE = 2_147_483_647;
 
 export default function ListingDialog({ onClose, onCreated }: Props) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [notes, setNotes] = useState("");
+  const [descriptionState, setDescriptionState] = useState<DescriptionState>({ state: "idle" });
   const [category, setCategory] = useState<string>(CATEGORIES[0]);
   const [brand, setBrand] = useState("");
   const [condition, setCondition] = useState<Condition>("good");
@@ -30,6 +38,8 @@ export default function ListingDialog({ onClose, onCreated }: Props) {
   // 予測に使った入力が変わったら「古い予測」と分かるようにする
   const estimateKey = [title.trim(), category, brand.trim(), condition].join("|");
   const estimateIsStale = estimate.state === "ready" && estimate.key !== estimateKey;
+  const descriptionKey = [title.trim(), category, brand.trim(), condition, notes.trim()].join("|");
+  const descriptionIsStale = descriptionState.state === "ready" && descriptionState.key !== descriptionKey;
 
   async function handleEstimate() {
     if (!title.trim()) {
@@ -42,6 +52,25 @@ export default function ListingDialog({ onClose, onCreated }: Props) {
       setEstimate({ state: "ready", data, key: estimateKey });
     } catch (err) {
       setEstimate({ state: "error", message: apiErrorMessage(err, "estimate") });
+    }
+  }
+
+  async function handleGenerateDescription() {
+    if (!title.trim()) {
+      setDescriptionState({ state: "error", message: "説明文を作るには、先に商品名を入力してください。" });
+      return;
+    }
+    setDescriptionState({ state: "loading" });
+    const requestKey = descriptionKey;
+    try {
+      const result = await generateDescription({
+        title: title.trim(), category, condition,
+        brand: brand.trim() || null, notes: notes.trim() || null,
+      });
+      setDescription(result.description);
+      setDescriptionState({ state: "ready", key: requestKey, model: result.model });
+    } catch (err) {
+      setDescriptionState({ state: "error", message: apiErrorMessage(err, "generate") });
     }
   }
 
@@ -105,8 +134,24 @@ export default function ListingDialog({ onClose, onCreated }: Props) {
           <label><span>ブランド<small>（任意）</small></span>
             <input value={brand} onChange={(e) => setBrand(e.target.value)} maxLength={80} placeholder="例：CASIO" disabled={submitting} />
           </label>
-          <label><span>説明</span>
-            <textarea value={description} onChange={(e) => setDescription(e.target.value)} maxLength={4000} rows={3} placeholder="書き込みの有無、付属品など" disabled={submitting} />
+          <div className="estimate-box" aria-live="polite">
+            <div className="estimate-head">
+              <span>Geminiで商品説明の下書き</span>
+              <button type="button" className="header-link" onClick={handleGenerateDescription} disabled={submitting || descriptionState.state === "loading"}>
+                {descriptionState.state === "loading" ? "生成中…" : descriptionState.state === "ready" ? "もう一度作る" : "説明文を作る"}
+              </button>
+            </div>
+            <small>商品名・カテゴリ・状態・ブランド・メモを使って下書きを作ります。内容を確認して編集してから出品してください。</small>
+            <label><span>説明文に含めたい事実のメモ<small>（任意）</small></span>
+              <textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} rows={2} placeholder="例：書き込みが数ページあります、ケース付き" disabled={submitting} />
+            </label>
+            {descriptionState.state === "loading" && <small className="inline-status"><span className="auth-spinner" aria-hidden="true" />Geminiが下書きを作っています…</small>}
+            {descriptionState.state === "error" && <p className="auth-error" role="alert">{descriptionState.message}</p>}
+            {descriptionState.state === "ready" && <small className="ml-footnote">Gemini（{descriptionState.model}）の生成案です。事実と違う内容がないか確認してください。</small>}
+            {descriptionIsStale && <small className="estimate-warn">商品情報が変わりました。必要なら下書きを作り直してください。</small>}
+          </div>
+          <label><span>商品説明</span>
+            <textarea value={description} onChange={(e) => setDescription(e.target.value)} maxLength={4000} rows={4} placeholder="商品説明を入力するか、Geminiで下書きを作って編集してください" disabled={submitting} />
           </label>
 
           <div className="estimate-box" aria-live="polite">

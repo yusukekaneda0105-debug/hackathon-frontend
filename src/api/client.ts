@@ -27,6 +27,7 @@ type RequestOptions = {
   /** true のとき Firebase ID トークンを Authorization: Bearer で送る */
   auth?: boolean;
   signal?: AbortSignal;
+  timeoutMs?: number;
 };
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
@@ -53,7 +54,7 @@ async function sendOnce<T>(path: string, options: RequestOptions, forceRefreshTo
   }
 
   const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort("timeout"), TIMEOUT_MS);
+  const timer = window.setTimeout(() => controller.abort("timeout"), options.timeoutMs ?? TIMEOUT_MS);
   const onOuterAbort = () => controller.abort("cancelled");
   options.signal?.addEventListener("abort", onOuterAbort);
 
@@ -93,10 +94,11 @@ const FIELD_LABELS: Record<string, string> = {
   condition: "状態",
   price_yen: "価格",
   image_url: "画像URL",
+  notes: "メモ",
 };
 
 /** API エラーを利用者向けの日本語にする。成功と誤解される文言は返さない。 */
-export function apiErrorMessage(error: unknown, context: "load" | "detail" | "similar" | "estimate" | "create" | "purchase"): string {
+export function apiErrorMessage(error: unknown, context: "load" | "detail" | "similar" | "estimate" | "create" | "purchase" | "generate"): string {
   if (!(error instanceof ApiError)) return "予期しないエラーが発生しました。時間をおいて再度お試しください。";
   switch (error.kind) {
     case "config":
@@ -107,6 +109,7 @@ export function apiErrorMessage(error: unknown, context: "load" | "detail" | "si
       // 送信済みの出品・購入は、応答が届かなくてもサーバー側で完了している可能性がある
       if (context === "purchase") return "サーバーの応答がなく、購入が完了したか確認できませんでした。商品の状態（SOLD表示）を確認してから、必要なら再度お試しください。";
       if (context === "create") return "サーバーの応答がなく、出品が完了したか確認できませんでした。商品一覧を確認してから、必要なら再度お試しください。";
+      if (context === "generate") return "Geminiから応答がありませんでした。時間をおいてもう一度お試しください。";
       return "サーバーの応答がありません（タイムアウト）。時間をおいて再度お試しください。";
     case "auth":
       return "ログインが必要です。ログインしてから再度お試しください。";
@@ -131,6 +134,7 @@ export function apiErrorMessage(error: unknown, context: "load" | "detail" | "si
   }
   if (status === 503) {
     if (context === "estimate") return "価格予測モデルを現在利用できません。";
+    if (context === "generate") return "Geminiの設定または呼び出しに問題があります。Vertex AIの設定を確認してください。";
     if (context === "create" || context === "purchase") return "サーバー側の認証またはデータベースの設定に問題があり、処理できませんでした。";
     return "サーバー側のデータベース設定に問題があり、読み込めませんでした。";
   }
