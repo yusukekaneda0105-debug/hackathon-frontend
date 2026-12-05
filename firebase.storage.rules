@@ -1,0 +1,12 @@
+rules_version = '2';
+service firebase.storage {
+ match /b/{bucket}/o {
+  match /product-photos/{uid}/{fileName} {
+   // 商品画像は商品一覧で誰でも閲覧できる必要がある。
+   allow read: if true;
+   allow write: if request.auth != null && request.auth.uid == uid
+     && request.resource.size < 5 * 1024 * 1024
+     && request.resource.contentType.matches('image/(jpeg|png|webp)');
+  }
+ }
+}

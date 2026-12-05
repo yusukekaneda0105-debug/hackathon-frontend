@@ -3,218 +3,63 @@ import "./App.css";
 import AuthDialog, { type AuthMode } from "./components/marketplace/AuthDialog";
 import ListingDialog from "./components/marketplace/ListingDialog";
 import ProductDetailModal from "./components/marketplace/ProductDetailModal";
-import { CATEGORIES, CONDITION_LABELS, productArt, yen } from "./components/marketplace/display";
+import { CATEGORIES, CONDITION_LABELS, yen } from "./components/marketplace/display";
 import { useAuthUser } from "./hooks/useAuthUser";
 import { authErrorMessage, missingFirebaseEnv, signOutCurrentUser } from "./firebase/emailAuth";
 import { apiErrorMessage, isAbortError } from "./api/client";
 import { listProducts, type Product } from "./api/marketplace";
 
-const FILTERS = ["すべて", ...CATEGORIES];
-
-type ProductsState =
-  | { state: "loading" }
-  | { state: "ready"; items: Product[] }
-  | { state: "error"; message: string };
-
+type State = { state:"loading" } | { state:"ready"; items:Product[] } | { state:"error"; message:string };
 export default function App() {
-  const [category, setCategory] = useState("すべて");
-  const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState<Product | null>(null);
-  const { user, status } = useAuthUser();
-  const [authMode, setAuthMode] = useState<AuthMode | null>(null);
-  const [notice, setNotice] = useState<{ kind: "success" | "error"; text: string } | null>(null);
-  const [signingOut, setSigningOut] = useState(false);
-  const [products, setProducts] = useState<ProductsState>({ state: "loading" });
-  const [reloadKey, setReloadKey] = useState(0);
-  const [listingOpen, setListingOpen] = useState(false);
-
-  const reloadProducts = useCallback(() => setReloadKey((key) => key + 1), []);
-
-  // 商品一覧を API から取得する（初回・再読み込み・出品/購入の後）
-  useEffect(() => {
-    const controller = new AbortController();
-    setProducts((current) => current.state === "ready" ? current : { state: "loading" });
-    listProducts(controller.signal)
-      .then((items) => setProducts({ state: "ready", items }))
-      .catch((error) => { if (!isAbortError(error)) setProducts({ state: "error", message: apiErrorMessage(error, "load") }); });
-    return () => controller.abort();
-  }, [reloadKey]);
-
-  // ログアウトしたら出品フォームを閉じる
-  useEffect(() => {
-    if (status !== "signedIn") setListingOpen(false);
-  }, [status]);
-
-  function openListing() {
-    if (status === "signedIn") {
-      setSelected(null);
-      setListingOpen(true);
-    } else if (status !== "unconfigured") {
-      setNotice({ kind: "error", text: "出品するにはログインしてください。" });
-      openAuth("login");
-    }
-  }
-
-  // お知らせは数秒後に自動で消す
-  useEffect(() => {
-    if (!notice) return;
-    const timer = window.setTimeout(() => setNotice(null), 4000);
-    return () => window.clearTimeout(timer);
-  }, [notice]);
-
-  function openAuth(mode: AuthMode) {
-    setSelected(null);
-    setAuthMode(mode);
-  }
-
-  async function handleSignOut() {
-    setSigningOut(true);
-    try {
-      await signOutCurrentUser();
-      setNotice({ kind: "success", text: "ログアウトしました。" });
-    } catch (err) {
-      setNotice({ kind: "error", text: authErrorMessage(err) });
-    } finally {
-      setSigningOut(false);
-    }
-  }
-
-  const visibleProducts = useMemo(() => {
-    if (products.state !== "ready") return [];
-    const keyword = query.trim().toLowerCase();
-    return products.items.filter((product) => {
-      const matchesCategory = category === "すべて" || product.category === category;
-      const text = [product.title, product.category, product.brand ?? "", product.description].join(" ").toLowerCase();
-      return matchesCategory && text.includes(keyword);
-    });
-  }, [products, category, query]);
-  const hasAnyProduct = products.state === "ready" && products.items.length > 0;
-
-  return (
-    <div className="app-shell">
-      <header className="site-header">
-        <a className="brand" href="#" aria-label="Re:Campus ホーム">
-          <span className="brand-mark">re</span><span>campus</span>
-        </a>
-        <nav className="desktop-nav" aria-label="メインメニュー">
-          <a href="#products">商品を探す</a>
-          <a href="#about">このサービスについて</a>
-        </nav>
-        <div className="header-actions">
-        <button className="header-browse" onClick={() => document.getElementById("products")?.scrollIntoView({ behavior: "smooth" })}>
-          商品を見る <span aria-hidden="true">↓</span>
-        </button>
-        <div className="header-auth" aria-live="polite">
-          {status === "loading" && <span className="auth-status muted"><span className="auth-spinner" aria-hidden="true" />確認中…</span>}
-          {status === "error" && <span className="auth-status error">ログイン状態を取得できません</span>}
-          {status === "unconfigured" && <span className="auth-status error" title={"未設定: " + missingFirebaseEnv.join(", ")}>ログイン設定が未完了です</span>}
-          {status === "signedOut" && <>
-            <button className="header-link" onClick={() => openAuth("login")}>ログイン</button>
-            <button className="header-action" onClick={() => openAuth("signup")}>新規登録 <span aria-hidden="true">↗</span></button>
-          </>}
-          {status === "signedIn" && user && <>
-            <span className="auth-status" title={user.email ?? undefined}><span className="auth-dot" aria-hidden="true" /><span className="auth-email">{user.email}</span></span>
-            <button className="header-link" onClick={handleSignOut} disabled={signingOut}>{signingOut ? "ログアウト中…" : "ログアウト"}</button>
-          </>}
-        </div>
-        </div>
-      </header>
-
-      {notice && <div className={"auth-notice " + notice.kind} role="status">{notice.text}</div>}
-
-      <main>
-        <section className="hero">
-          <div className="hero-copy">
-            <span className="eyebrow"><span className="eyebrow-dot" /> 学生のためのリユースマーケット</span>
-            <h1>まだ使えるを、<br /><span>次の学生へ。</span></h1>
-            <p>教科書も、学びの道具も。必要な人へつないで、<br className="desktop-break" />キャンパスの「もったいない」を減らそう。</p>
-            <a className="primary-action" href="#products">商品を見てみる <span aria-hidden="true">↓</span></a>
-            <div className="hero-note"><span>✦</span> 価格の目安と、似ている商品も見つけやすく</div>
-          </div>
-          <div className="hero-art" aria-label="本や学用品のイラスト" role="img">
-            <div className="sun-disc" />
-            <div className="floating-note note-one">次の人に<br />バトンタッチ</div>
-            <div className="book book-back">学びをつなぐ</div>
-            <div className="book book-front"><span>PHYSICS</span><strong>物理学<br />入門</strong><small>SECOND HAND, NEW STORY</small></div>
-            <div className="calculator"><span>⌑</span><b>fx</b><i>012345</i></div>
-            <div className="sparkle sparkle-one">✳</div><div className="sparkle sparkle-two">✦</div>
-            <div className="art-caption">いいものは、何度でも活躍する。</div>
-          </div>
-        </section>
-
-        <section className="promise-strip" id="about">
-          <div><span className="promise-icon">↗</span><p><strong>学生の道具に特化</strong><small>学びに必要なものを探しやすく</small></p></div>
-          <div><span className="promise-icon">◎</span><p><strong>価格選びをサポート</strong><small>出品時に参考価格の目安を表示</small></p></div>
-          <div><span className="promise-icon">⟳</span><p><strong>次の持ち主へ循環</strong><small>使わなくなったものを活かす</small></p></div>
-        </section>
-
-        <section className="products-section" id="products">
-          <div className="section-heading">
-            <div><span className="section-kicker">FIND YOUR NEXT FAVORITE</span><h2>キャンパスで見つける、<br className="mobile-break" />ちょうどいい道具。</h2></div>
-            <div className="section-tools">
-              <label className="search-box"><span aria-hidden="true">⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="商品名・カテゴリで検索" aria-label="商品を検索" /></label>
-              <button className="sell-action" onClick={openListing} disabled={status === "loading" || status === "unconfigured"}>＋ 出品する</button>
-            </div>
-          </div>
-          <div className="filter-row" role="group" aria-label="カテゴリで絞り込み">
-            {FILTERS.map((item) => <button key={item} className={category === item ? "filter-chip active" : "filter-chip"} onClick={() => setCategory(item)}>{item}</button>)}
-            {products.state === "ready" && <span className="result-count">{visibleProducts.length} items</span>}
-          </div>
-          {products.state === "loading" && <div className="list-status" role="status"><span className="auth-spinner" aria-hidden="true" />商品を読み込んでいます…</div>}
-          {products.state === "error" && <div className="list-status error" role="alert">
-            <strong>商品を読み込めませんでした</strong>
-            <span>{products.message}</span>
-            <button className="header-link" onClick={reloadProducts}>もう一度読み込む</button>
-          </div>}
-          {products.state === "ready" && !hasAnyProduct && <div className="empty-state">まだ出品された商品がありません。最初の出品をしてみませんか？</div>}
-          {hasAnyProduct && visibleProducts.length === 0 && <div className="empty-state">見つかりませんでした。別の言葉やカテゴリで探してみてください。</div>}
-          {visibleProducts.length > 0 && <div className="product-grid">
-            {visibleProducts.map((product) => {
-              const art = productArt(product);
-              const isOwn = user !== null && product.seller_uid === user.uid;
-              return (
-                <button className={"product-card" + (product.status === "sold" ? " sold" : "")} key={product.id} onClick={() => setSelected(product)}>
-                  <span className={"product-art " + art.color}>
-                    {product.image_url ? <img className="product-photo" src={product.image_url} alt="" loading="lazy" /> : <span className="product-emoji">{art.mark}</span>}
-                    <span className="condition-tag">{CONDITION_LABELS[product.condition]}</span>
-                    {product.status === "sold" && <b className="sold-badge">SOLD</b>}
-                  </span>
-                  <span className="product-info"><span className="product-category">{product.category}</span><strong>{product.title}</strong><span className="product-bottom"><b>¥{yen(product.price_yen)}</b><small>{isOwn ? "あなたの出品" : "学生ユーザー"}</small></span></span>
-                </button>
-              );
-            })}
-          </div>}
-          <p className="mock-note">※ 購入は模擬購入です。決済は行われません。参考価格と似ている商品は、架空の参考データで学習した機械学習モデルによる参考情報です。</p>
-        </section>
-      </main>
-
-      <footer className="site-footer"><a className="brand footer-brand" href="#"><span className="brand-mark">re</span><span>campus</span></a><span>まだ使えるを、次の学生へ。</span><small>© 2026 Re:Campus — 仮名称</small></footer>
-
-      {selected && <ProductDetailModal
-        initial={selected}
-        authStatus={status}
-        currentUid={user?.uid ?? null}
-        onClose={() => setSelected(null)}
-        onRequireLogin={() => openAuth("login")}
-        onOpenProduct={(product) => setSelected(product)}
-        onProductChanged={reloadProducts}
-      />}
-
-      {listingOpen && <ListingDialog
-        onClose={() => setListingOpen(false)}
-        onCreated={(product) => {
-          setListingOpen(false);
-          setNotice({ kind: "success", text: "出品しました。" });
-          reloadProducts();
-          setSelected(product);
-        }}
-      />}
-
-      {authMode && <AuthDialog
-        initialMode={authMode}
-        onClose={() => setAuthMode(null)}
-        onSuccess={(message) => { setAuthMode(null); setNotice({ kind: "success", text: message }); }}
-      />}
-    </div>
-  );
+  const [category,setCategory]=useState("すべて"), [query,setQuery]=useState("");
+  const [selected,setSelected]=useState<Product|null>(null);
+  const {user,status}=useAuthUser();
+  const [authMode,setAuthMode]=useState<AuthMode|null>(null);
+  const [notice,setNotice]=useState<{kind:"success"|"error";text:string}|null>(null);
+  const [signingOut,setSigningOut]=useState(false), [products,setProducts]=useState<State>({state:"loading"});
+  const [reloadKey,setReloadKey]=useState(0), [page,setPage]=useState<"home"|"sell">(location.hash==="#sell"?"sell":"home");
+  const reload=useCallback(()=>setReloadKey(k=>k+1),[]);
+  useEffect(()=>{const c=new AbortController();setProducts(s=>s.state==="ready"?s:{state:"loading"});listProducts(c.signal).then(items=>setProducts({state:"ready",items})).catch(e=>{if(!isAbortError(e))setProducts({state:"error",message:apiErrorMessage(e,"load")});});return()=>c.abort();},[reloadKey]);
+  useEffect(()=>{const sync=()=>setPage(location.hash==="#sell"?"sell":"home");addEventListener("hashchange",sync);return()=>removeEventListener("hashchange",sync);},[]);
+  useEffect(()=>{if(status==="signedOut"&&page==="sell"){history.replaceState({},"",location.pathname+location.search+"#");setPage("home");setNotice({kind:"error",text:"出品するにはログインしてください。"});setAuthMode("login");}},[status,page]);
+  useEffect(()=>{if(!notice)return;const t=setTimeout(()=>setNotice(null),4000);return()=>clearTimeout(t);},[notice]);
+  function navigate(p:"home"|"sell"){history.pushState({},"",location.pathname+location.search+(p==="sell"?"#sell":"#"));setPage(p);setSelected(null);scrollTo({top:0,behavior:"smooth"});}
+  function openListing(){if(status==="signedIn")navigate("sell");else if(status!=="unconfigured"&&status!=="loading"){setNotice({kind:"error",text:"出品するにはログインしてください。"});setAuthMode("login");}}
+  function openAuth(m:AuthMode){setSelected(null);setAuthMode(m);}
+  async function signOut(){setSigningOut(true);try{await signOutCurrentUser();setNotice({kind:"success",text:"ログアウトしました。"});}catch(e){setNotice({kind:"error",text:authErrorMessage(e)});}finally{setSigningOut(false);}}
+  const visible=useMemo(()=>products.state!=="ready"?[]:products.items.filter(p=>(category==="すべて"||p.category===category)&&[p.title,p.category,p.brand??"",p.description].join(" ").toLocaleLowerCase("ja-JP").includes(query.trim().toLocaleLowerCase("ja-JP"))),[products,category,query]);
+  return <div className="app-shell">
+    <header className="market-header">
+      <div className="market-header-main">
+        <a className="brand" href="#" onClick={()=>navigate("home")} aria-label="Re:Campus 商品一覧"><span className="brand-mark">re</span><span>campus</span></a>
+        <label className="market-search"><span aria-hidden="true">⌕</span><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="商品名で検索" aria-label="商品名で検索"/>{query&&<button type="button" onClick={()=>setQuery("")} aria-label="検索をクリア">×</button>}</label>
+        <div className="market-header-actions"><div className="header-auth" aria-live="polite">
+          {status==="loading"&&<span className="auth-status muted">確認中…</span>}
+          {status==="error"&&<span className="auth-status error">認証エラー</span>}
+          {status==="unconfigured"&&<span className="auth-status error" title={missingFirebaseEnv.join(", ")}>設定未完了</span>}
+          {status==="signedOut"&&<><button className="market-login" onClick={()=>openAuth("login")}>ログイン</button><button className="market-signup" onClick={()=>openAuth("signup")}>会員登録</button></>}
+          {status==="signedIn"&&user&&<><span className="auth-email" title={user.email??undefined}>{user.email}</span><button className="market-login" onClick={signOut} disabled={signingOut}>{signingOut?"処理中…":"ログアウト"}</button></>}
+        </div><button className="market-sell" onClick={openListing} disabled={status==="loading"||status==="unconfigured"}>出品する</button></div>
+      </div>
+      <nav className="category-nav" aria-label="カテゴリ">
+        {["すべて",...CATEGORIES].map(c=><button key={c} className={"category-link"+(category===c?" selected":"")} onClick={()=>{setCategory(c);navigate("home");}}>{c}</button>)}
+      </nav>
+    </header>
+    {notice&&<div className={"auth-notice "+notice.kind} role="status">{notice.text}</div>}
+    <main className="market-main">{page==="sell"?<ListingDialog onClose={()=>navigate("home")} onCreated={p=>{navigate("home");setNotice({kind:"success",text:"出品しました。"});reload();setSelected(p);}}/>:<>
+      <div className="catalog-heading"><h1>{category==="すべて"?"商品一覧":category}</h1><div className="catalog-controls"><label className="catalog-search"><span aria-hidden="true">⌕</span><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="商品名・ブランドで検索" aria-label="商品名・ブランドで検索"/></label>{products.state==="ready"&&<span className="catalog-count">{visible.length}件</span>}</div></div>
+      {products.state==="loading"&&<div className="list-status" role="status">商品を読み込んでいます…</div>}
+      {products.state==="error"&&<div className="list-status error" role="alert"><strong>商品を読み込めませんでした</strong><span>{products.message}</span><button className="header-link" onClick={reload}>再読み込み</button></div>}
+      {products.state==="ready"&&products.items.length===0&&<div className="empty-state">出品されている商品はありません。</div>}
+      {products.state==="ready"&&products.items.length>0&&visible.length===0&&<div className="empty-state">該当する商品がありません。</div>}
+      {visible.length>0&&<div className="catalog-grid">{visible.map(p=><button className={"catalog-card"+(p.status==="sold"?" sold":"")} key={p.id} onClick={()=>setSelected(p)} aria-label={p.title+"、"+yen(p.price_yen)+"円"}>
+        <span className="catalog-photo">{p.image_url?<img src={p.image_url} alt={p.title} loading="lazy" onError={e=>{e.currentTarget.style.display="none";}}/>:<span className="photo-empty">写真なし</span>}<span className="catalog-price">¥{yen(p.price_yen)}</span>{p.status==="sold"&&<span className="catalog-sold">売り切れ</span>}</span>
+        <span className="catalog-product-title">{p.title}</span><span className="catalog-meta">{user?.uid===p.seller_uid?"あなたの出品":CONDITION_LABELS[p.condition]}</span>
+      </button>)}</div>}
+      {products.state==="ready"&&<p className="catalog-note">購入は模擬購入です。決済は発生しません。</p>}
+    </>}</main>
+    <footer className="market-footer"><a className="brand" href="#" onClick={()=>navigate("home")}><span className="brand-mark">re</span><span>campus</span></a><small>Re:Campus</small></footer>
+    {selected&&<ProductDetailModal initial={selected} authStatus={status} currentUid={user?.uid??null} onClose={()=>setSelected(null)} onRequireLogin={()=>openAuth("login")} onOpenProduct={setSelected} onProductChanged={reload}/>}
+    {authMode&&<AuthDialog initialMode={authMode} onClose={()=>setAuthMode(null)} onSuccess={m=>{setAuthMode(null);setNotice({kind:"success",text:m});}}/>}
+  </div>;
 }
