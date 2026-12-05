@@ -201,7 +201,8 @@ a { color: inherit; text-decoration: none; }
 .estimate-label { color: #758278; font-size: 10px; font-weight: 700; }
 .estimate-box .ml-footnote { margin-top: 2px; }
 .ml-badge.muted { color: #7d6a4a; background: #f2ecdf; }
-\n/* Simple marketplace UI and DADS-inspired accessibility */
+
+/* Simple marketplace UI and DADS-inspired accessibility */
 :root { font-family:"Noto Sans JP","Yu Gothic",sans-serif;color:#202a25;background:#fff;font-synthesis:none;text-rendering:optimizeLegibility }
 html,body,#root{min-height:100%} body{min-width:320px;background:#fff;color:#202a25} button,input,textarea,select{font:inherit}
 button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #f3c94f;outline-offset:2px}
