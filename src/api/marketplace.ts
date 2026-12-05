@@ -7,7 +7,8 @@ export type Purchase={id:number;product_id:number;buyer_uid:string;price_yen:num
 export type PriceEstimateInput={title:string;category:string;brand?:string|null;condition:Condition};
 export type PriceEstimate={estimated_price_yen:number;range_low_yen:number;range_high_yen:number;model_version:string;category_seen:boolean};
 export type SimilarProducts={product_id:number;method:"cluster"|"category_fallback"|"none";model_version:string|null;items:Product[]};
-export function listProducts(signal?:AbortSignal){return apiRequest<Product[]>("/api/v1/products?limit=100",{signal});}
+// Cloud Run のスケールダウン後の起動時間を考慮し、一覧取得は30秒まで待つ。
+export function listProducts(signal?:AbortSignal){return apiRequest<Product[]>("/api/v1/products?limit=100",{signal,timeoutMs:30000});}
 export function getProduct(id:number,signal?:AbortSignal){return apiRequest<Product>("/api/v1/products/"+id,{signal});}
 export function createProduct(body:ProductCreate){return apiRequest<Product>("/api/v1/products",{method:"POST",body,auth:true});}
 export function purchaseProduct(id:number){return apiRequest<Purchase>("/api/v1/products/"+id+"/purchase",{method:"POST",body:{},auth:true});}
