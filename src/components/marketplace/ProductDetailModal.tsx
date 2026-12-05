@@ -3,6 +3,7 @@ import { ApiError, apiErrorMessage, isAbortError } from "../../api/client";
 import { getProduct, getSimilarProducts, purchaseProduct, type Product, type Purchase, type SimilarProducts } from "../../api/marketplace";
 import type { AuthStatus } from "../../hooks/useAuthUser";
 import { CONDITION_LABELS, productArt, yen } from "./display";
+import type { FavoriteControl } from "./ProductCard";
 
 type Props = {
   initial: Product;
@@ -13,6 +14,10 @@ type Props = {
   onOpenProduct: (product: Product) => void;
   /** 購入成功・売り切れ判明など、一覧を更新すべきとき */
   onProductChanged: () => void;
+  /** ログイン中でお気に入り API が使えるときだけ渡す */
+  favorite?: FavoriteControl;
+  /** 自分の出品を編集する画面へ */
+  onEdit?: (product: Product) => void;
 };
 
 type Load<T> = { state: "loading" } | { state: "ready"; data: T } | { state: "error"; message: string };
@@ -41,7 +46,7 @@ function comparison(target: Product, item: Product): string[] {
   return notes;
 }
 
-export default function ProductDetailModal({ initial, authStatus, currentUid, onClose, onRequireLogin, onOpenProduct, onProductChanged }: Props) {
+export default function ProductDetailModal({ initial, authStatus, currentUid, onClose, onRequireLogin, onOpenProduct, onProductChanged, favorite, onEdit }: Props) {
   const [product, setProduct] = useState<Product>(initial);
   const [detail, setDetail] = useState<Load<Product>>({ state: "loading" });
   const [similar, setSimilar] = useState<Load<SimilarProducts>>({ state: "loading" });
@@ -74,7 +79,6 @@ export default function ProductDetailModal({ initial, authStatus, currentUid, on
     return () => controller.abort();
   }, [initial, similarKey]);
 
-  const art = productArt(product);
   const isSold = product.status === "sold";
   const isOwn = currentUid !== null && product.seller_uid === currentUid;
   const busy = purchase.step === "sending";
@@ -123,7 +127,10 @@ export default function ProductDetailModal({ initial, authStatus, currentUid, on
         <small className="modal-caption">購入にはログインが必要です。</small>
       </>;
     }
-    if (isOwn) return <button className="modal-primary" disabled>あなたの出品です</button>;
+    if (isOwn) return <>
+      <button className="modal-primary" disabled>あなたの出品です</button>
+      {onEdit && <button className="modal-secondary own-edit" onClick={() => onEdit(product)}>この商品を編集する</button>}
+    </>;
     if (purchase.step === "confirm" || purchase.step === "sending" || purchase.step === "error") {
       return (
         <div className="purchase-confirm">
@@ -145,14 +152,19 @@ export default function ProductDetailModal({ initial, authStatus, currentUid, on
     <div className="modal-backdrop" onClick={() => !busy && onClose()} role="presentation">
       <section className="product-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" onClick={(event) => event.stopPropagation()}>
         <button className="modal-close" aria-label="閉じる" onClick={onClose} disabled={busy}>×</button>
-        <div className={"modal-art " + art.color}>
-          {product.image_url ? <img src={product.image_url} alt="" /> : <span>{art.mark}</span>}
+        <div className="modal-art">
+          {product.image_url ? <img src={product.image_url} alt="" /> : <span className="photo-empty">写真なし</span>}
           {isSold && <b className="sold-badge">SOLD</b>}
         </div>
         <div className="modal-content">
           <span className="product-category">{product.category} · {CONDITION_LABELS[product.condition]}{product.brand ? " · " + product.brand : ""}</span>
           <h2 id="modal-title">{product.title}</h2>
-          <strong className="modal-price">¥{yen(product.price_yen)}</strong>
+          <div className="modal-price-row">
+            <strong className="modal-price">¥{yen(product.price_yen)}</strong>
+            {favorite && <button className={"favorite-inline" + (favorite.on ? " on" : "")} onClick={favorite.toggle} disabled={favorite.busy} aria-pressed={favorite.on}>
+              <span aria-hidden="true">{favorite.on ? "♥" : "♡"}</span> {favorite.on ? "お気に入り済み" : "お気に入り"}
+            </button>}
+          </div>
           <p>{product.description}</p>
           {detail.state === "loading" && <small className="inline-status"><span className="auth-spinner" aria-hidden="true" />最新の情報を確認中…</small>}
           {detail.state === "error" && <p className="auth-error" role="alert">{detail.message}</p>}
@@ -179,7 +191,9 @@ export default function ProductDetailModal({ initial, authStatus, currentUid, on
                 const itemArt = productArt(item);
                 return (
                   <button key={item.id} className="similar-card" onClick={() => onOpenProduct(item)} disabled={busy}>
-                    <span className={"similar-art " + itemArt.color}>{itemArt.mark}</span>
+                    {item.image_url
+                      ? <img className="similar-art" src={item.image_url} alt="" loading="lazy" />
+                      : <span className="similar-art" aria-hidden="true">{itemArt.mark}</span>}
                     <span className="similar-info">
                       <strong>{item.title}</strong>
                       <small>¥{yen(item.price_yen)}</small>

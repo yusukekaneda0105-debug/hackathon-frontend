@@ -22,7 +22,7 @@ export class ApiError extends Error {
 }
 
 type RequestOptions = {
-  method?: "GET" | "POST";
+  method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   body?: unknown;
   /** true のとき Firebase ID トークンを Authorization: Bearer で送る */
   auth?: boolean;
@@ -74,12 +74,18 @@ async function sendOnce<T>(path: string, options: RequestOptions, forceRefreshTo
     options.signal?.removeEventListener("abort", onOuterAbort);
   }
 
-  const data = await response.json().catch(() => null);
+  // 204 No Content など本文がない応答は null として扱う
+  const data = response.status === 204 ? null : await response.json().catch(() => null);
   if (!response.ok) {
     const detail = data && typeof data === "object" && "detail" in data ? (data as { detail: unknown }).detail : null;
     throw new ApiError("http", response.status, detail);
   }
   return data as T;
+}
+
+/** FastAPI はルートが存在しないとき detail を "Not Found" にする */
+function isRouteMissing(error: ApiError) {
+  return error.detail === "Not Found";
 }
 
 export function isAbortError(error: unknown) {
@@ -95,10 +101,30 @@ const FIELD_LABELS: Record<string, string> = {
   price_yen: "価格",
   image_url: "画像URL",
   notes: "メモ",
+  message: "依頼内容",
+  delivery_mode: "提供方法",
+  price_type: "料金の種類",
+  duration_minutes: "所要時間",
+  status: "状態",
+};
+
+export type ApiContext =
+  | "load" | "detail" | "similar" | "estimate" | "create" | "purchase" | "generate"
+  | "update" | "favorite" | "skills" | "skill" | "skillCreate" | "request" | "requests" | "requestUpdate";
+
+/** 404 のとき「対象が見つからない」と言える場面（それ以外の 404 は API 未実装・接続先違いの可能性） */
+const NOT_FOUND_TEXT: Partial<Record<ApiContext, string>> = {
+  purchase: "この商品は見つかりませんでした。削除された可能性があります。",
+  detail: "この商品は見つかりませんでした。削除された可能性があります。",
+  similar: "この商品は見つかりませんでした。削除された可能性があります。",
+  update: "この商品は見つかりませんでした。削除された可能性があります。",
+  skill: "このスキルは見つかりませんでした。削除された可能性があります。",
+  request: "このスキルは見つかりませんでした。削除された可能性があります。",
+  requestUpdate: "この依頼は見つかりませんでした。",
 };
 
 /** API エラーを利用者向けの日本語にする。成功と誤解される文言は返さない。 */
-export function apiErrorMessage(error: unknown, context: "load" | "detail" | "similar" | "estimate" | "create" | "purchase" | "generate"): string {
+export function apiErrorMessage(error: unknown, context: ApiContext): string {
   if (!(error instanceof ApiError)) return "予期しないエラーが発生しました。時間をおいて再度お試しください。";
   switch (error.kind) {
     case "config":
@@ -108,7 +134,10 @@ export function apiErrorMessage(error: unknown, context: "load" | "detail" | "si
     case "timeout":
       // 送信済みの出品・購入は、応答が届かなくてもサーバー側で完了している可能性がある
       if (context === "purchase") return "サーバーの応答がなく、購入が完了したか確認できませんでした。商品の状態（SOLD表示）を確認してから、必要なら再度お試しください。";
-      if (context === "create") return "サーバーの応答がなく、出品が完了したか確認できませんでした。商品一覧を確認してから、必要なら再度お試しください。";
+      if (context === "create" || context === "skillCreate") return "サーバーの応答がなく、出品が完了したか確認できませんでした。一覧を確認してから、必要なら再度お試しください。";
+      if (context === "update") return "サーバーの応答がなく、変更が保存されたか確認できませんでした。商品を開き直して確認してください。";
+      if (context === "request") return "サーバーの応答がなく、依頼が送信されたか確認できませんでした。「スキル依頼」画面で確認してから、必要なら再度お試しください。";
+      if (context === "requestUpdate") return "サーバーの応答がなく、依頼の状態が変わったか確認できませんでした。一覧を読み込み直して確認してください。";
       if (context === "generate") return "Geminiから応答がありませんでした。時間をおいてもう一度お試しください。";
       return "サーバーの応答がありません（タイムアウト）。時間をおいて再度お試しください。";
     case "auth":
@@ -117,9 +146,17 @@ export function apiErrorMessage(error: unknown, context: "load" | "detail" | "si
 
   const status = error.status ?? 0;
   if (status === 401) return "ログインの確認に失敗しました。もう一度ログインしてからお試しください。";
-  if (status === 404) return context === "purchase" || context === "detail" || context === "similar"
-    ? "この商品は見つかりませんでした。削除された可能性があります。"
-    : "APIの接続先が見つかりません。VITE_API_BASE_URL を確認してください。";
+  if (status === 404) {
+    const notFound = NOT_FOUND_TEXT[context];
+    if (notFound && !isRouteMissing(error)) return notFound;
+    return "この機能のAPIが見つかりません。バックエンドが未対応か、VITE_API_BASE_URL が違う可能性があります。";
+  }
+  if (status === 405) return "この機能のAPIはバックエンドでまだ利用できません。";
+  if (context === "update" && status === 403) return "自分が出品した商品だけ編集できます。";
+  if (context === "update" && status === 409) return "売り切れた商品は編集できません。";
+  if (context === "request" && status === 403) return "自分が出品したスキルには依頼できません。";
+  if (context === "requestUpdate" && status === 403) return "この依頼を操作する権限がありません。";
+  if ((context === "request" || context === "requestUpdate") && status === 409) return "依頼の状態が変わったため、この操作はできません。一覧を読み込み直してください。";
   if (context === "purchase" && status === 403) return "自分が出品した商品は購入できません。";
   if (context === "purchase" && status === 409) return "この商品はすでに売り切れています。";
   if (status === 422) {
@@ -135,7 +172,7 @@ export function apiErrorMessage(error: unknown, context: "load" | "detail" | "si
   if (status === 503) {
     if (context === "estimate") return "価格予測モデルを現在利用できません。";
     if (context === "generate") return "Geminiの設定または呼び出しに問題があります。Vertex AIの設定を確認してください。";
-    if (context === "create" || context === "purchase") return "サーバー側の認証またはデータベースの設定に問題があり、処理できませんでした。";
+    if (context === "create" || context === "purchase" || context === "update" || context === "favorite" || context === "skillCreate" || context === "request" || context === "requestUpdate" || context === "requests") return "サーバー側の認証またはデータベースの設定に問題があり、処理できませんでした。";
     return "サーバー側のデータベース設定に問題があり、読み込めませんでした。";
   }
   if (status >= 500) return "サーバーでエラーが発生しました。時間をおいて再度お試しください。";

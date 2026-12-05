@@ -226,3 +226,109 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 @media(max-width:1000px){.catalog-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.market-header-main{gap:20px}}
 @media(max-width:720px){.market-header-main{grid-template-columns:auto 1fr;gap:12px;padding:10px 16px}.market-header-main>.brand{grid-column:1}.market-search{grid-column:1/-1;grid-row:2}.market-header-actions{grid-column:2;grid-row:1;justify-content:end;gap:7px}.header-auth{gap:6px}.market-login,.market-signup,.market-sell{min-height:38px;padding:0 9px;font-size:12px}.market-sell{min-width:auto}.auth-email{display:none}.category-nav{gap:20px;min-height:44px;padding:0 16px}.category-link{min-height:42px;font-size:12px}.market-main{padding:24px 16px 44px}.catalog-heading{align-items:flex-start;flex-direction:column;gap:12px}.catalog-controls,.catalog-search{width:100%}.catalog-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 12px}.catalog-product-title{font-size:13px}.catalog-price{font-size:14px}.listing-form{grid-template-columns:1fr;gap:24px}.listing-form-side{position:static;top:auto;align-self:auto;order:-1}.price-estimate{position:static}.market-footer{padding:14px 16px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important}}
+
+/* ===== 白背景・緑と深緑の配色にそろえる（モーダル・詳細の旧ベージュ配色を上書き） ===== */
+.product-modal,.auth-modal{background:#fff}
+.modal-close{border:1px solid #d9dfdb;color:#174b34;background:#fff}
+.modal-art{background:#f0f3f1}
+.modal-art .photo-empty{font-size:14px;filter:none}
+.modal-primary{background:#174b34}
+.modal-secondary{border-color:#aebbb3;color:#205d3d}
+.own-edit{margin-top:8px}
+.purchase-confirm{background:#f4f8f5}
+.similar-section{border-top-color:#d9dfdb;background:#f7f9f7}
+.similar-card{border-color:#d9dfdb;background:#fff}
+.similar-art{background:#eef3ef;object-fit:cover}
+.reason-chip{color:#2f4a3b;background:#eef3ef}
+.ml-badge{color:#205d3d;background:#e3efe7}
+.ml-badge.muted{color:#4d5c53;background:#eef1ef}
+.modal-price-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.favorite-inline{min-height:34px;padding:0 12px;border:1px solid #aebbb3;border-radius:999px;color:#205d3d;background:#fff;font-size:12px;font-weight:600;white-space:nowrap}
+.favorite-inline.on{border-color:#28764f;background:#e3efe7}
+
+/* ===== 2段目: モノ／スキルの切り替え・カテゴリ・自分用リンク ===== */
+.section-tabs{flex:none;display:flex;padding:3px;border:1px solid #cbd6cf;border-radius:7px;background:#f7f9f7}
+.section-tabs button{min-height:32px;padding:0 16px;border:0;border-radius:5px;color:#405248;background:transparent;font-size:13px;font-weight:700}
+.section-tabs button.selected{color:#fff;background:#174b34}
+.my-links{flex:none;display:flex;gap:20px;margin-left:auto;padding-left:12px;border-left:1px solid #d9dfdb}
+
+/* ===== 商品カード（写真・写真上の価格・写真下の商品名）とお気に入り ===== */
+.catalog-card{position:relative}
+.catalog-open{min-width:0;display:flex;flex-direction:column;gap:8px;padding:0;border:0;color:inherit;background:transparent;text-align:left}
+.catalog-open:hover .catalog-photo img{transform:scale(1.025)}
+.favorite-button{position:absolute;top:8px;right:8px;width:36px;height:36px;display:grid;place-items:center;border:1px solid #d9dfdb;border-radius:50%;color:#205d3d;background:#fffffff0;font-size:18px;line-height:1}
+.favorite-button.on{border-color:#28764f;color:#fff;background:#28764f}
+.favorite-button:disabled,.favorite-inline:disabled{opacity:.6}
+.card-edit{min-height:36px;border:1px solid #28764f;border-radius:5px;color:#205d3d;background:#fff;font-size:13px;font-weight:600}
+.card-edit:disabled{border-color:#cbd6cf;color:#7a8980}
+
+/* ===== 出品フォーム: 販売価格〜出品ボタンの一式を追従させる。画面より高いときは中だけスクロール ===== */
+.listing-form-side{position:sticky;top:142px;max-height:calc(100vh - 158px);overflow-y:auto;padding:4px;margin:-4px}
+.form-note{margin:0;color:#526258;font-size:12px;line-height:1.6}
+.price-type{margin:0;padding:0;border:0}
+.radio-line{display:flex;align-items:center;gap:8px;min-height:32px;font-size:14px}
+.radio-line input{width:18px;height:18px;accent-color:#28764f}
+
+/* ===== スキル ===== */
+.section-lead{margin:-8px 0 22px;color:#526258;font-size:13px;line-height:1.7}
+.skill-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.skill-card{min-width:0;display:flex;flex-direction:column;gap:10px;padding:18px;border:1px solid #d9dfdb;border-radius:8px;color:#202a25;background:#fff;text-align:left}
+.skill-card:hover{border-color:#28764f;box-shadow:0 2px 8px #17251f12}
+.skill-card.inactive{opacity:.7}
+.skill-card-top{display:flex;justify-content:space-between;gap:8px}
+.skill-category{align-self:flex-start;padding:3px 9px;border-radius:999px;color:#205d3d;background:#e3efe7;font-size:11px;font-weight:700}
+.skill-paused{color:#7a3b18;font-size:11px;font-weight:700}
+.skill-card-title{font-size:16px;line-height:1.5}
+.skill-card-desc{display:-webkit-box;overflow:hidden;color:#526258;font-size:13px;line-height:1.6;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.skill-card-bottom{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-top:auto;padding-top:10px;border-top:1px solid #eef1ef}
+.skill-card-bottom small{color:#526258;font-size:11px;text-align:right}
+.skill-price{color:#174b34;font-size:17px}
+.skill-detail{max-width:1000px;margin:auto}
+.skill-detail-body{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:36px;padding-top:20px}
+.skill-detail-main h1{margin:12px 0 18px;font-size:26px;line-height:1.4}
+.skill-detail-main h2{margin:26px 0 8px;font-size:16px}
+.skill-description{margin:0;color:#34463b;font-size:14px;line-height:1.9;white-space:pre-wrap}
+.skill-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;margin:0;border:1px solid #d9dfdb;border-radius:6px;background:#d9dfdb;overflow:hidden}
+.skill-facts div{padding:12px 14px;background:#fff}
+.skill-facts dt{color:#526258;font-size:11px}
+.skill-facts dd{margin:4px 0 0;font-size:14px;font-weight:600}
+.skill-facts dd small{margin-left:4px;color:#526258;font-weight:400}
+.skill-detail-side{position:sticky;top:142px;align-self:start;display:flex;flex-direction:column;gap:14px;padding:20px;border:1px solid #d9dfdb;border-radius:8px}
+.skill-side-price{color:#174b34;font-size:24px}
+.request-form{display:flex;flex-direction:column;gap:12px}
+.requests-page{max-width:860px;margin:auto}
+.role-tabs{display:flex;gap:4px;margin-bottom:18px;border-bottom:1px solid #d9dfdb}
+.role-tabs button{min-height:42px;padding:0 14px;border:0;border-bottom:3px solid transparent;color:#405248;background:transparent;font-size:14px}
+.role-tabs button.selected{border-bottom-color:#28764f;color:#174b34;font-weight:700}
+.request-list{display:flex;flex-direction:column;gap:12px;margin:0;padding:0;list-style:none}
+.request-row{display:flex;flex-direction:column;gap:8px;padding:16px;border:1px solid #d9dfdb;border-radius:8px}
+.request-row-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.request-row-head .inline-link{font-size:15px;font-weight:700;text-align:left}
+.request-status{flex:none;padding:3px 10px;border-radius:999px;color:#405248;background:#eef1ef;font-size:12px;font-weight:700}
+.request-status.requested{color:#7a5a00;background:#fbf3d6}
+.request-status.accepted{color:#fff;background:#28764f}
+.request-status.completed{color:#174b34;background:#e3efe7}
+.request-message{margin:0;color:#34463b;font-size:13px;line-height:1.7;white-space:pre-wrap}
+.request-meta{color:#526258;font-size:11px}
+.request-actions{display:flex;gap:8px;flex-wrap:wrap}
+
+@media(max-width:1000px){.skill-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:720px){
+  .listing-form-side{position:static;max-height:none;overflow:visible;padding:0;margin:0}
+  .section-tabs button{padding:0 12px;font-size:12px}
+  .my-links{gap:16px}
+  .skill-grid{grid-template-columns:1fr}
+  .skill-detail-body{grid-template-columns:1fr;gap:20px}
+  .skill-detail-side{position:static}
+  .skill-facts{grid-template-columns:1fr}
+}
+/* 狭い画面ではモーダルを全画面にし、× を常に画面の右上に固定して押せるようにする */
+@media(max-width:640px){
+  .modal-backdrop{padding:0;place-items:stretch}
+  .product-modal,.auth-modal{width:100%;max-width:none;min-height:100%;max-height:100dvh;border-radius:0;overflow:auto}
+  .auth-modal{padding-top:56px}
+  .modal-close{position:fixed;z-index:40;top:10px;right:10px;width:40px;height:40px;box-shadow:0 2px 8px #17251f22}
+}
+/* スキルのカテゴリが多くても、広い画面では2段目に収める */
+.category-nav{gap:20px}
+.my-links{gap:16px}
