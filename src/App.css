@@ -63,7 +63,7 @@ a { color: inherit; text-decoration: none; }
 .product-bottom { display: flex; align-items: baseline; justify-content: space-between; margin-top: 17px; }.product-bottom b { font-size: 17px; letter-spacing: -.5px; }.product-bottom small { color: #989d95; font-size: 9px; }
 .empty-state { padding: 45px 10px; text-align: center; color: #858b83; font-size: 13px; }.mock-note { margin: 23px 0 0; color: #9a9e97; font-size: 10px; text-align: right; }
 .site-footer { display: flex; align-items: center; gap: 24px; padding: 25px 9%; color: #818980; background: #eeefe7; font-size: 10px; }.footer-brand { margin-right: auto; font-size: 16px; }.footer-brand .brand-mark { width: 24px; height: 24px; font-size: 11px; }.site-footer small { color: #a2a59e; }
-.modal-backdrop { position: fixed; z-index: 10; inset: 0; display: grid; place-items: center; padding: 20px; background: #17251f77; }
+.modal-backdrop { position: fixed; z-index: 30; inset: 0; display: grid; place-items: center; padding: 20px; background: #17251f77; }
 .product-modal { position: relative; display: grid; grid-template-columns: 270px 330px; max-width: 650px; overflow: hidden; border-radius: 15px; background: #fffefa; box-shadow: 0 24px 70px #14251b40; }
 .modal-close { position: absolute; z-index: 1; top: 12px; right: 12px; width: 32px; height: 32px; border: 0; border-radius: 50%; color: #5e695f; background: #fffdf0dd; font-size: 22px; }
 .modal-art { display: grid; place-items: center; min-height: 390px; }.modal-art span { font-size: 95px; filter: drop-shadow(0 14px 10px #273c3424); }
