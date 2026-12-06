@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import "./App.css";
 import AuthDialog, { type AuthMode } from "./components/marketplace/AuthDialog";
 import ListingDialog from "./components/marketplace/ListingDialog";
+import SellMenu from "./components/marketplace/SellMenu";
 import ProductCard, { type FavoriteControl } from "./components/marketplace/ProductCard";
 import ProductDetailModal from "./components/marketplace/ProductDetailModal";
 import { CATEGORIES, SKILL_CATEGORIES } from "./components/marketplace/display";
@@ -293,9 +294,11 @@ export default function App() {
                 <button className="market-login" onClick={signOut} disabled={signingOut}>{signingOut ? "処理中…" : "ログアウト"}</button>
               </>}
             </div>
-            <button className="market-sell" onClick={() => openLoggedIn(inSkills ? { name: "skillNew" } : { name: "sell" })} disabled={status === "loading" || status === "unconfigured"}>
-              {inSkills ? "スキルを出品" : "出品する"}
-            </button>
+            <SellMenu
+              disabled={status === "loading" || status === "unconfigured"}
+              onSellGoods={() => openLoggedIn({ name: "sell" })}
+              onSellSkill={() => openLoggedIn({ name: "skillNew" })}
+            />
           </div>
         </div>
         <nav className="category-nav" aria-label="カテゴリ">
