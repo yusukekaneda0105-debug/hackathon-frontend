@@ -168,7 +168,7 @@ export default function ProductDetailModal({ initial, authStatus, currentUid, on
           <p>{product.description}</p>
           {detail.state === "loading" && <small className="inline-status"><span className="auth-spinner" aria-hidden="true" />最新の情報を確認中…</small>}
           {detail.state === "error" && <p className="auth-error" role="alert">{detail.message}</p>}
-          <div className="seller-line"><span className="seller-avatar">{isOwn ? "あ" : "学"}</span><span>{isOwn ? "あなたの出品" : "学生ユーザー"}<small>出品日 {new Date(product.created_at).toLocaleDateString("ja-JP")}</small></span></div>
+          <div className="seller-line"><span className="seller-avatar">{isOwn ? "あ" : "学"}</span><span>{isOwn ? "あなたの出品" : "出品者"}<small>出品日 {new Date(product.created_at).toLocaleDateString("ja-JP")}</small></span></div>
           {renderPurchaseArea()}
         </div>
 
