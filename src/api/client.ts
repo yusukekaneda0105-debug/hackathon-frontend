@@ -1,0 +1,180 @@
+// バックエンド API（FastAPI）への JSON 通信をまとめる。
+// API の URL は VITE_API_BASE_URL から読み込む（推測した URL は使わない）。
+import { getCurrentIdToken } from "../firebase/emailAuth";
+
+const RAW_BASE_URL = import.meta.env.VITE_API_BASE_URL?.trim() ?? "";
+export const API_BASE_URL = RAW_BASE_URL.replace(/\/+$/, "");
+export const isApiConfigured = API_BASE_URL.length > 0;
+
+const TIMEOUT_MS = 15000;
+
+export type ApiErrorKind = "config" | "network" | "timeout" | "auth" | "http";
+
+/** API 呼び出しの失敗。画面ではこの情報からメッセージを作る。 */
+export class ApiError extends Error {
+  constructor(
+    readonly kind: ApiErrorKind,
+    readonly status: number | null,
+    readonly detail: unknown,
+  ) {
+    super(`API error: ${kind}${status ? " " + status : ""}`);
+  }
+}
+
+type RequestOptions = {
+  method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
+  body?: unknown;
+  /** true のとき Firebase ID トークンを Authorization: Bearer で送る */
+  auth?: boolean;
+  signal?: AbortSignal;
+  timeoutMs?: number;
+};
+
+export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  if (!isApiConfigured) throw new ApiError("config", null, null);
+  try {
+    return await sendOnce<T>(path, options, false);
+  } catch (error) {
+    // 401 は ID トークンの期限切れの可能性があるため、トークンを更新して1回だけ再送する。
+    // バックエンドは認証を処理より先に確認するので、再送しても二重に出品・購入されない。
+    if (options.auth && error instanceof ApiError && error.status === 401) {
+      return sendOnce<T>(path, options, true);
+    }
+    throw error;
+  }
+}
+
+async function sendOnce<T>(path: string, options: RequestOptions, forceRefreshToken: boolean): Promise<T> {
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (options.body !== undefined) headers["Content-Type"] = "application/json";
+  if (options.auth) {
+    const token = await getCurrentIdToken(forceRefreshToken);
+    if (!token) throw new ApiError("auth", null, null);
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort("timeout"), options.timeoutMs ?? TIMEOUT_MS);
+  const onOuterAbort = () => controller.abort("cancelled");
+  options.signal?.addEventListener("abort", onOuterAbort);
+
+  let response: Response;
+  try {
+    response = await fetch(API_BASE_URL + path, {
+      method: options.method ?? "GET",
+      headers,
+      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      signal: controller.signal,
+    });
+  } catch (error) {
+    if (options.signal?.aborted) throw error; // 呼び出し側がキャンセルした
+    throw new ApiError(controller.signal.aborted ? "timeout" : "network", null, null);
+  } finally {
+    window.clearTimeout(timer);
+    options.signal?.removeEventListener("abort", onOuterAbort);
+  }
+
+  // 204 No Content など本文がない応答は null として扱う
+  const data = response.status === 204 ? null : await response.json().catch(() => null);
+  if (!response.ok) {
+    const detail = data && typeof data === "object" && "detail" in data ? (data as { detail: unknown }).detail : null;
+    throw new ApiError("http", response.status, detail);
+  }
+  return data as T;
+}
+
+/** FastAPI はルートが存在しないとき detail を "Not Found" にする */
+function isRouteMissing(error: ApiError) {
+  return error.detail === "Not Found";
+}
+
+export function isAbortError(error: unknown) {
+  return (error instanceof DOMException && error.name === "AbortError") || error === "cancelled";
+}
+
+const FIELD_LABELS: Record<string, string> = {
+  title: "商品名",
+  description: "説明",
+  category: "カテゴリ",
+  brand: "ブランド",
+  condition: "状態",
+  price_yen: "価格",
+  image_url: "画像URL",
+  notes: "メモ",
+  message: "依頼内容",
+  delivery_mode: "提供方法",
+  price_type: "料金の種類",
+  duration_minutes: "所要時間",
+  status: "状態",
+};
+
+export type ApiContext =
+  | "load" | "detail" | "similar" | "estimate" | "create" | "purchase" | "generate"
+  | "update" | "favorite" | "skills" | "skill" | "skillCreate" | "request" | "requests" | "requestUpdate";
+
+/** 404 のとき「対象が見つからない」と言える場面（それ以外の 404 は API 未実装・接続先違いの可能性） */
+const NOT_FOUND_TEXT: Partial<Record<ApiContext, string>> = {
+  purchase: "この商品は見つかりませんでした。削除された可能性があります。",
+  detail: "この商品は見つかりませんでした。削除された可能性があります。",
+  similar: "この商品は見つかりませんでした。削除された可能性があります。",
+  update: "この商品は見つかりませんでした。削除された可能性があります。",
+  skill: "このスキルは見つかりませんでした。削除された可能性があります。",
+  request: "このスキルは見つかりませんでした。削除された可能性があります。",
+  requestUpdate: "この依頼は見つかりませんでした。",
+};
+
+/** API エラーを利用者向けの日本語にする。成功と誤解される文言は返さない。 */
+export function apiErrorMessage(error: unknown, context: ApiContext): string {
+  if (!(error instanceof ApiError)) return "予期しないエラーが発生しました。時間をおいて再度お試しください。";
+  switch (error.kind) {
+    case "config":
+      return "APIの接続先（VITE_API_BASE_URL）が設定されていません。";
+    case "network":
+      return "サーバーに接続できませんでした。APIが起動しているか、通信環境を確認してください。";
+    case "timeout":
+      // 送信済みの出品・購入は、応答が届かなくてもサーバー側で完了している可能性がある
+      if (context === "purchase") return "サーバーの応答がなく、購入が完了したか確認できませんでした。商品の状態（SOLD表示）を確認してから、必要なら再度お試しください。";
+      if (context === "create" || context === "skillCreate") return "サーバーの応答がなく、出品が完了したか確認できませんでした。一覧を確認してから、必要なら再度お試しください。";
+      if (context === "update") return "サーバーの応答がなく、変更が保存されたか確認できませんでした。商品を開き直して確認してください。";
+      if (context === "request") return "サーバーの応答がなく、依頼が送信されたか確認できませんでした。「スキル依頼」画面で確認してから、必要なら再度お試しください。";
+      if (context === "requestUpdate") return "サーバーの応答がなく、依頼の状態が変わったか確認できませんでした。一覧を読み込み直して確認してください。";
+      if (context === "generate") return "Geminiから応答がありませんでした。時間をおいてもう一度お試しください。";
+      return "サーバーの応答がありません（タイムアウト）。時間をおいて再度お試しください。";
+    case "auth":
+      return "ログインが必要です。ログインしてから再度お試しください。";
+  }
+
+  const status = error.status ?? 0;
+  if (status === 401) return "ログインの確認に失敗しました。もう一度ログインしてからお試しください。";
+  if (status === 404) {
+    const notFound = NOT_FOUND_TEXT[context];
+    if (notFound && !isRouteMissing(error)) return notFound;
+    return "この機能のAPIが見つかりません。バックエンドが未対応か、VITE_API_BASE_URL が違う可能性があります。";
+  }
+  if (status === 405) return "この機能のAPIはバックエンドでまだ利用できません。";
+  if (context === "update" && status === 403) return "自分が出品した商品だけ編集できます。";
+  if (context === "update" && status === 409) return "売り切れた商品は編集できません。";
+  if (context === "request" && status === 403) return "自分が出品したスキルには依頼できません。";
+  if (context === "requestUpdate" && status === 403) return "この依頼を操作する権限がありません。";
+  if ((context === "request" || context === "requestUpdate") && status === 409) return "依頼の状態が変わったため、この操作はできません。一覧を読み込み直してください。";
+  if (context === "purchase" && status === 403) return "自分が出品した商品は購入できません。";
+  if (context === "purchase" && status === 409) return "この商品はすでに売り切れています。";
+  if (status === 422) {
+    const fields = Array.isArray(error.detail)
+      ? [...new Set(error.detail.map((item) => {
+          const loc = (item as { loc?: unknown[] }).loc;
+          const key = Array.isArray(loc) ? String(loc[loc.length - 1]) : "";
+          return FIELD_LABELS[key];
+        }).filter(Boolean))]
+      : [];
+    return fields.length ? `入力内容を確認してください（${fields.join("、")}）。` : "入力内容を確認してください。";
+  }
+  if (status === 503) {
+    if (context === "estimate") return "価格予測モデルを現在利用できません。";
+    if (context === "generate") return "Geminiの設定または呼び出しに問題があります。Vertex AIの設定を確認してください。";
+    if (context === "create" || context === "purchase" || context === "update" || context === "favorite" || context === "skillCreate" || context === "request" || context === "requestUpdate" || context === "requests") return "サーバー側の認証またはデータベースの設定に問題があり、処理できませんでした。";
+    return "サーバー側のデータベース設定に問題があり、読み込めませんでした。";
+  }
+  if (status >= 500) return "サーバーでエラーが発生しました。時間をおいて再度お試しください。";
+  return `処理に失敗しました（エラー ${status}）。`;
+}

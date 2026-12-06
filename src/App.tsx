@@ -1,276 +1,358 @@
-import { useEffect, useContext, useState } from "react";
-import './App.css'
-import { authApp } from './firebase/config'
-import { getToken } from './firebase/auth'
-import log from 'loglevel';
-import Feed from './components/feed';
-import UseAppStore from './stores/App';
-import Profile from './components/profile';
-import UseUserStore from './stores/User';
-import Post from "./components/tweet/post";
-import { WebSocketContext } from './websocket/websocket';
-import Copyright from "./components/decorations/copyright";
-import GradientBackground from "./components/decorations/background/GradientBackground";
-import EditTweet from "./components/tweet/edit";
-import CloseIcon from '@mui/icons-material/Close';
+import { useCallback, useEffect, useMemo, useState } from "react";
+import "./App.css";
+import AuthDialog, { type AuthMode } from "./components/marketplace/AuthDialog";
+import ListingDialog from "./components/marketplace/ListingDialog";
+import SellMenu from "./components/marketplace/SellMenu";
+import ProductCard, { type FavoriteControl } from "./components/marketplace/ProductCard";
+import ProductDetailModal from "./components/marketplace/ProductDetailModal";
+import { CATEGORIES, SKILL_CATEGORIES } from "./components/marketplace/display";
+import SkillDetail from "./components/skills/SkillDetail";
+import SkillForm from "./components/skills/SkillForm";
+import SkillList from "./components/skills/SkillList";
+import SkillRequests from "./components/skills/SkillRequests";
+import { useAuthUser } from "./hooks/useAuthUser";
+import { authErrorMessage, missingFirebaseEnv, signOutCurrentUser } from "./firebase/emailAuth";
+import { apiErrorMessage, isAbortError } from "./api/client";
+import { addFavorite, getProduct, listFavorites, listProducts, removeFavorite, type Product } from "./api/marketplace";
 
-// MUI
-import Container from '@mui/material/Container';
-import Fab from '@mui/material/Fab';
-import EditIcon from '@mui/icons-material/Edit';
-import { Box, Button, IconButton, Stack, Typography } from "@mui/material";
-import Snackbar from '@mui/material/Snackbar';
-import Alert from '@mui/material/Alert';
-import UsePostStore from "./stores/Post";
-import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+// ---- 画面の切り替え（URL の # 以降で表す。再読み込みしても同じ画面に戻れる） ----
+type Route =
+  | { name: "home" } | { name: "sell" } | { name: "mine" } | { name: "favorites" } | { name: "edit"; id: number }
+  | { name: "skills" } | { name: "skillNew" } | { name: "skill"; id: number } | { name: "requests" };
 
-const useScrollDirection = () => {
-  const [scrollDirection, setScrollDirection] = useState('up');
-
-  useEffect(() => {
-    let lastScrollY = window.scrollY;
-
-    const updateScrollDirection = () => {
-      const scrollY = window.scrollY;
-      const direction = scrollY > lastScrollY ? 'down' : 'up';
-      setScrollDirection(direction);
-      lastScrollY = scrollY > 0 ? scrollY : 0;
-      // }
-    };
-
-    window.addEventListener('scroll', updateScrollDirection);
-    return () => {
-      window.removeEventListener('scroll', updateScrollDirection);
-    };
-  }, [scrollDirection]);
-
-  return scrollDirection;
+function parseRoute(hash: string): Route {
+  const path = hash.replace(/^#\/?/, "");
+  const id = (prefix: string) => { const m = path.match(new RegExp("^" + prefix + "/(\\d+)$")); return m ? Number(m[1]) : null; };
+  if (path === "sell") return { name: "sell" };
+  if (path === "mine") return { name: "mine" };
+  if (path === "favorites") return { name: "favorites" };
+  if (path === "skills") return { name: "skills" };
+  if (path === "skills/new") return { name: "skillNew" };
+  if (path === "requests") return { name: "requests" };
+  const editId = id("edit"); if (editId) return { name: "edit", id: editId };
+  const skillId = id("skills"); if (skillId) return { name: "skill", id: skillId };
+  return { name: "home" };
 }
+function routeHash(route: Route) {
+  switch (route.name) {
+    case "home": return "#";
+    case "edit": return "#edit/" + route.id;
+    case "skill": return "#skills/" + route.id;
+    case "skillNew": return "#skills/new";
+    default: return "#" + route.name;
+  }
+}
+const SKILL_ROUTES: Route["name"][] = ["skills", "skillNew", "skill", "requests"];
+const LOGIN_ROUTES: Route["name"][] = ["sell", "mine", "favorites", "edit", "skillNew", "requests"];
+
+type ProductsState = { state: "loading" } | { state: "ready"; items: Product[] } | { state: "error"; message: string };
+type FavoritesState = { state: "off" } | { state: "loading" } | { state: "ready"; items: Product[] } | { state: "error"; message: string };
 
 export default function App() {
+  const { user, status } = useAuthUser();
+  const uid = user?.uid ?? null;
+  const [route, setRoute] = useState<Route>(() => parseRoute(location.hash));
+  const [productCategory, setProductCategory] = useState("すべて");
+  const [skillCategory, setSkillCategory] = useState("すべて");
+  const [query, setQuery] = useState("");
+  const [selected, setSelected] = useState<Product | null>(null);
+  const [authMode, setAuthMode] = useState<AuthMode | null>(null);
+  const [notice, setNotice] = useState<{ kind: "success" | "error"; text: string } | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
+  const [products, setProducts] = useState<ProductsState>({ state: "loading" });
+  const [reloadKey, setReloadKey] = useState(0);
+  const [favorites, setFavorites] = useState<FavoritesState>({ state: "off" });
+  const [favoriteBusy, setFavoriteBusy] = useState<number[]>([]);
+  const [favoritesKey, setFavoritesKey] = useState(0);
 
-  log.setLevel(log.levels.DEBUG);
+  const inSkills = SKILL_ROUTES.includes(route.name);
+  const reload = useCallback(() => setReloadKey((k) => k + 1), []);
 
-  const wsCtx = useContext(WebSocketContext);
-  if (!wsCtx) {
-    throw new Error('Context not found');
+  // 商品一覧
+  useEffect(() => {
+    const c = new AbortController();
+    setProducts((s) => (s.state === "ready" ? s : { state: "loading" }));
+    listProducts(c.signal)
+      .then((items) => setProducts({ state: "ready", items }))
+      .catch((e) => { if (!isAbortError(e)) setProducts({ state: "error", message: apiErrorMessage(e, "load") }); });
+    return () => c.abort();
+  }, [reloadKey]);
+
+  // お気に入り（ログイン中だけ）
+  useEffect(() => {
+    if (status !== "signedIn") { setFavorites({ state: "off" }); return; }
+    const c = new AbortController();
+    setFavorites({ state: "loading" });
+    listFavorites(c.signal)
+      .then((items) => setFavorites({ state: "ready", items }))
+      .catch((e) => { if (!isAbortError(e)) setFavorites({ state: "error", message: apiErrorMessage(e, "favorite") }); });
+    return () => c.abort();
+  }, [status, uid, favoritesKey]);
+
+  // ブラウザの戻る・進む
+  useEffect(() => {
+    const sync = () => setRoute(parseRoute(location.hash));
+    addEventListener("hashchange", sync);
+    return () => removeEventListener("hashchange", sync);
+  }, []);
+
+  // ログインが必要な画面をログアウト状態で開いたとき
+  useEffect(() => {
+    if (status === "signedOut" && LOGIN_ROUTES.includes(route.name)) {
+      const back: Route = SKILL_ROUTES.includes(route.name) ? { name: "skills" } : { name: "home" };
+      history.replaceState({}, "", location.pathname + location.search + routeHash(back));
+      setRoute(back);
+      setNotice({ kind: "error", text: "この画面を使うにはログインしてください。" });
+      setAuthMode("login");
+    }
+  }, [status, route.name]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(null), 4000);
+    return () => clearTimeout(t);
+  }, [notice]);
+
+  function navigate(next: Route) {
+    history.pushState({}, "", location.pathname + location.search + routeHash(next));
+    setRoute(next);
+    setSelected(null);
+    scrollTo({ top: 0, behavior: "smooth" });
   }
-  const { sendWS } = wsCtx;
 
-  const { currentContent, openNewTweet, isSnackOpen, snackMessage, snackSeverity: snakcSeverity, openSnack, closeSnack } = UseAppStore();
-  const { signIn, setIsLoadingProfile, setFollowingUsers, setBookmarkedTweets, setLikedTweets, isSignedIn } = UseUserStore();
-  const { setLinkUid, setContent } = UsePostStore();
+  /** ログインが必要な画面へ。未ログインならログイン画面を出す */
+  function openLoggedIn(next: Route) {
+    if (status === "signedIn") navigate(next);
+    else if (status !== "unconfigured" && status !== "loading") {
+      setNotice({ kind: "error", text: "この操作にはログインが必要です。" });
+      setAuthMode("login");
+    }
+  }
+  function openAuth(m: AuthMode) { setSelected(null); setAuthMode(m); }
 
-  const [isSidebarVisible, setIsSidebarVisible] = useState(true);
-  const [isBannerOpen, setIsBannerOpen] = useState(true);
-
-  const scrollDirection = useScrollDirection();
-
-  const pullMetadata = () => {
-    setTimeout(() => {
-      sendWS<{ followingUsers: string[], likedTweets: string[], bookmarkedTweets: string[], error: string }>({
-        type: "user",
-        action: "pull_metadata",
-      })
-        .then((r) => {
-          console.log(r)
-          if (r.error !== "null" || r.followingUsers === undefined) throw new Error(r.error);
-          if (r.followingUsers) setFollowingUsers(r.followingUsers);
-          if (r.bookmarkedTweets) setBookmarkedTweets(r.bookmarkedTweets);
-          if (r.likedTweets) setLikedTweets(r.likedTweets);
-        })
-        .catch((error) => {
-          log.error("Error pulling metadata: ", error);
-        })
-        .finally(() => {
-        });
-    }, 200); // Delay is need to wait for connection to settle
+  async function signOut() {
+    setSigningOut(true);
+    try {
+      await signOutCurrentUser();
+      setNotice({ kind: "success", text: "ログアウトしました。" });
+    } catch (e) {
+      setNotice({ kind: "error", text: authErrorMessage(e) });
+    } finally {
+      setSigningOut(false);
+    }
   }
 
-  useEffect(() => {
-    const unsubscribe = authApp.onAuthStateChanged(async (user) => {
-      if (user) {
-        setIsLoadingProfile(true);
-
-        const timeoutId = setTimeout(() => {
-          const error = new Error("Authentication response timeout");
-          log.error("Error sending auth to backend: ", error);
-          openSnack("ログインエラー", "error");
-          setIsLoadingProfile(false);
-
-        }, 1000);
-
-        sendWS<{ error: string }>({
-          type: "user",
-          action: "auth",
-          data: {
-            token: await getToken(),
-          }
-        })
-          .then((r) => {
-            clearTimeout(timeoutId);
-            if (r.error !== "null") throw new Error(r.error);
-            signIn(user as any);
-            log.info("Front & backend signed in as ", user.uid);
-            openSnack("ようこそ " + user.displayName + "!", "success");
-          })
-          .catch((error) => {
-            log.error("Error sending auth to backend: ", error);
-            openSnack("ログインエラー", "error");
-          })
-          .finally(() => {
-            pullMetadata();
-            setIsLoadingProfile(false);
-          });
-      } else {
-        setIsLoadingProfile(false);
-        log.warn("No user is signed in");
-      }
-    });
-
-    return () => {
-      unsubscribe();
+  // ---- お気に入り ----
+  async function toggleFavorite(p: Product) {
+    if (favorites.state === "error") {
+      setNotice({ kind: "error", text: "お気に入りを読み込めていないため操作できません。" + favorites.message });
+      setFavoritesKey((k) => k + 1);
+      return;
+    }
+    if (favorites.state !== "ready") return;
+    const on = favorites.items.some((f) => f.id === p.id);
+    setFavoriteBusy((b) => [...b, p.id]);
+    try {
+      if (on) await removeFavorite(p.id); else await addFavorite(p.id);
+      // サーバーが成功を返したときだけ表示を切り替える
+      setFavorites((s) => s.state !== "ready" ? s : { state: "ready", items: on ? s.items.filter((f) => f.id !== p.id) : [p, ...s.items] });
+    } catch (e) {
+      setNotice({ kind: "error", text: apiErrorMessage(e, "favorite") });
+    } finally {
+      setFavoriteBusy((b) => b.filter((id) => id !== p.id));
+    }
+  }
+  function favoriteFor(p: Product): FavoriteControl | undefined {
+    // 自分の出品にはお気に入りボタンを出さない
+    if (uid !== null && p.seller_uid === uid) return undefined;
+    if (status !== "signedIn" || (favorites.state !== "ready" && favorites.state !== "error")) return undefined;
+    return {
+      on: favorites.state === "ready" && favorites.items.some((f) => f.id === p.id),
+      busy: favoriteBusy.includes(p.id),
+      toggle: () => toggleFavorite(p),
     };
-  }, []);
+  }
 
-  useEffect(() => {
-    const pingWS = () => {
-      if (!authApp.currentUser) return;
+  const visible = useMemo(() => {
+    if (products.state !== "ready") return [];
+    const q = query.trim().toLocaleLowerCase("ja-JP");
+    return products.items.filter((p) =>
+      (productCategory === "すべて" || p.category === productCategory) &&
+      [p.title, p.category, p.brand ?? "", p.description].join(" ").toLocaleLowerCase("ja-JP").includes(q));
+  }, [products, productCategory, query]);
 
-      sendWS<{ data: string, error: string }>({
-        type: "sys",
-        action: "ping"
-      })
-        .then((r) => {
-          if (r.error !== "null" || r.data === undefined) throw new Error(r.error);
-          if (r.data !== "pong") throw new Error("Invalid response");
-        })
-        .catch((error) => {
-          log.error("Error sending ping to backend: ", error);
-          openSnack("サーバーが切断されました...", "error");
-        });
-    };
-    const intervalId = setInterval(pingWS, 20000);
-    return () => clearInterval(intervalId);
-  }, []);
+  const mine = products.state === "ready" && uid ? products.items.filter((p) => p.seller_uid === uid) : [];
 
-  useEffect(() => {
-    const handleResize = () => {
-      if (window.innerWidth < 768) {
-        setIsSidebarVisible(false);
-      } else {
-        setIsSidebarVisible(true);
-      }
-    };
+  function productGrid(items: Product[], options: { edit?: boolean } = {}) {
+    return (
+      <div className="catalog-grid">
+        {items.map((p) => (
+          <ProductCard key={p.id} product={p} own={uid === p.seller_uid} onOpen={() => setSelected(p)}
+            favorite={favoriteFor(p)} onEdit={options.edit ? () => navigate({ name: "edit", id: p.id }) : undefined} />
+        ))}
+      </div>
+    );
+  }
 
-    // Add event listener
-    window.addEventListener('resize', handleResize);
+  function productsStatus() {
+    return <>
+      {products.state === "loading" && <div className="list-status" role="status">商品を読み込んでいます…</div>}
+      {products.state === "error" && <div className="list-status error" role="alert">
+        <strong>商品を読み込めませんでした</strong><span>{products.message}</span>
+        <button className="header-link" onClick={reload}>再読み込み</button>
+      </div>}
+    </>;
+  }
 
-    // Call the function to set the initial state
-    handleResize();
+  function renderMain() {
+    // ログイン状態の確認が終わるまで、ログインが必要な画面は表示しない
+    if (LOGIN_ROUTES.includes(route.name) && status !== "signedIn") {
+      return <div className="list-status" role="status">{status === "loading" ? "ログイン状態を確認しています…" : "この画面を使うにはログインしてください。"}</div>;
+    }
+    switch (route.name) {
+      case "sell":
+        return <ListingDialog onClose={() => navigate({ name: "home" })} onSaved={(p) => {
+          navigate({ name: "home" }); setNotice({ kind: "success", text: "出品しました。" }); reload(); setSelected(p);
+        }} />;
+      case "edit":
+        return <EditProduct id={route.id} uid={uid} products={products} onClose={() => navigate({ name: "mine" })} onSaved={() => {
+          navigate({ name: "mine" }); setNotice({ kind: "success", text: "変更を保存しました。" }); reload();
+        }} />;
+      case "mine":
+        return <>
+          <div className="catalog-heading"><h1>出品した商品</h1>{products.state === "ready" && <span className="catalog-count">{mine.length}件</span>}</div>
+          {productsStatus()}
+          {products.state === "ready" && mine.length === 0 && <div className="empty-state">出品した商品はまだありません。<button className="inline-link" onClick={() => navigate({ name: "sell" })}>出品する</button></div>}
+          {mine.length > 0 && productGrid(mine, { edit: true })}
+          {products.state === "ready" && <p className="catalog-note">新しい順に最大100件の商品から表示しています。</p>}
+        </>;
+      case "favorites":
+        return <>
+          <div className="catalog-heading"><h1>お気に入り</h1>{favorites.state === "ready" && <span className="catalog-count">{favorites.items.length}件</span>}</div>
+          {favorites.state === "loading" && <div className="list-status" role="status">お気に入りを読み込んでいます…</div>}
+          {favorites.state === "error" && <div className="list-status error" role="alert">
+            <strong>お気に入りを読み込めませんでした</strong><span>{favorites.message}</span>
+            <button className="header-link" onClick={() => setFavoritesKey((k) => k + 1)}>再読み込み</button>
+          </div>}
+          {favorites.state === "ready" && favorites.items.length === 0 && <div className="empty-state">お気に入りの商品はまだありません。商品の ♡ を押すと追加できます。</div>}
+          {favorites.state === "ready" && favorites.items.length > 0 && productGrid(favorites.items)}
+        </>;
+      case "skills":
+        return <SkillList category={skillCategory} query={query} currentUid={uid} onOpen={(id) => navigate({ name: "skill", id })} />;
+      case "skill":
+        return <SkillDetail id={route.id} authStatus={status} currentUid={uid} onBack={() => navigate({ name: "skills" })}
+          onRequireLogin={() => openAuth("login")} onOpenRequests={() => navigate({ name: "requests" })} />;
+      case "skillNew":
+        return <SkillForm onClose={() => navigate({ name: "skills" })} onCreated={(s) => {
+          setNotice({ kind: "success", text: "スキルを出品しました。" }); navigate({ name: "skill", id: s.id });
+        }} />;
+      case "requests":
+        return <SkillRequests onOpenSkill={(id) => navigate({ name: "skill", id })} />;
+      case "home":
+        return <>
+          <div className="catalog-heading">
+            <h1>{productCategory === "すべて" ? "商品一覧" : productCategory}</h1>
+            {products.state === "ready" && <span className="catalog-count">{visible.length}件</span>}
+          </div>
+          {productsStatus()}
+          {products.state === "ready" && products.items.length === 0 && <div className="empty-state">出品されている商品はありません。</div>}
+          {products.state === "ready" && products.items.length > 0 && visible.length === 0 && <div className="empty-state">該当する商品がありません。</div>}
+          {visible.length > 0 && productGrid(visible)}
+          {products.state === "ready" && <p className="catalog-note">購入は模擬購入です。決済は発生しません。</p>}
+        </>;
+    }
+  }
 
-    // Cleanup function to remove the event listener
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
+  const categories = inSkills ? SKILL_CATEGORIES : CATEGORIES;
+  const currentCategory = inSkills ? skillCategory : productCategory;
 
   return (
-    <GradientBackground>
-      {isBannerOpen &&
-        <Box sx={{ width: '100%', bgcolor: 'primary.main', p: 1, display: 'flex', justifyContent: 'space-between', alignItems: 'center', height: '70px' }}>
-          <Button variant="outlined" style={{ color: 'white', borderColor: 'white' }} onClick={() => window.open('https://hackathon-web-eight.vercel.app/', '_blank')}>
-            <IconButton onClick={() => window.open('https://hackathon-web-eight.vercel.app/', '_blank')} color="inherit">
-              <ArrowBackIcon style={{ color: 'white' }} />
-            </IconButton>
-            <Typography variant="h6">LPへ戻る</Typography>
-          </Button>
-          <IconButton onClick={() => setIsBannerOpen(false)} color="inherit">
-            <CloseIcon style={{ color: 'white' }} />
-          </IconButton>
-        </Box>
-      }
-      <Stack direction="row" justifyContent="center">
-        {/* Sidebar */}
-        {isSidebarVisible ?
-          <>
-            {/* Desktop */}
-            <div className='sidebar'>
-              <Profile />
+    <div className="app-shell">
+      <header className="market-header">
+        <div className="market-header-main">
+          <a className="brand" href="#" onClick={(e) => { e.preventDefault(); navigate({ name: "home" }); }} aria-label="Re:Campus 商品一覧">
+            <span className="brand-mark">re</span><span>campus</span>
+          </a>
+          <label className="market-search">
+            <span aria-hidden="true">⌕</span>
+            <input value={query} onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter" && !["home", "skills"].includes(route.name)) navigate({ name: inSkills ? "skills" : "home" }); }}
+              placeholder={inSkills ? "スキルを検索" : "商品名・ブランドで検索"} aria-label={inSkills ? "スキルを検索" : "商品を検索"} />
+            {query && <button type="button" onClick={() => setQuery("")} aria-label="検索をクリア">×</button>}
+          </label>
+          <div className="market-header-actions">
+            <div className="header-auth" aria-live="polite">
+              {status === "loading" && <span className="auth-status muted">確認中…</span>}
+              {status === "error" && <span className="auth-status error">認証エラー</span>}
+              {status === "unconfigured" && <span className="auth-status error" title={missingFirebaseEnv.join(", ")}>設定未完了</span>}
+              {status === "signedOut" && <>
+                <button className="market-login" onClick={() => openAuth("login")}>ログイン</button>
+                <button className="market-signup" onClick={() => openAuth("signup")}>新規登録</button>
+              </>}
+              {status === "signedIn" && user && <>
+                <span className="auth-email" title={user.email ?? undefined}>{user.email}</span>
+                <button className="market-login" onClick={signOut} disabled={signingOut}>{signingOut ? "処理中…" : "ログアウト"}</button>
+              </>}
             </div>
-          </>
-          :
-          <>
-            {/* Mobile */}
-            {scrollDirection !== 'down' &&
-              <Container style={{ position: 'fixed', bottom: 16, left: 8 }}>
-                <Profile />
-              </Container>
-            }
-          </>
-        }
-
-        {/* Main Content */}
-        <Container maxWidth="sm" sx={{ mx: 0 }}>
-          {currentContent === 'feed' && <Feed />}
-        </Container>
-
-        {/* Sidebar */}
-        {isSidebarVisible ?
-          <>
-            {/* Desktop */}
-            <div className='sidebar'>
-              {/* New Tweet Button */}
-              <Fab color="primary" sx={{ alignSelf: "flex-end" }} onClick={() => {
-                if (!isSignedIn) {
-                  openSnack("ログインしてください", "warning");
-                  return;
-                }
-                setLinkUid('');
-                setContent('');
-                openNewTweet();
-              }}>
-                <EditIcon />
-              </Fab>
-            </div>
-          </>
-          :
-          <>
-            {/* Mobile */}
-            {scrollDirection !== 'down' &&
-              <Fab color="primary" style={{ position: 'fixed', bottom: 16, right: 16 }} onClick={() => {
-                if (!isSignedIn) {
-                  openSnack("ログインしてください", "warning");
-                  return;
-                }
-                setLinkUid('');
-                openNewTweet();
-              }}>
-                <EditIcon />
-              </Fab>
-            }
-          </>
-        }
-
-
-      </Stack>
-
-      {/* New Tweet Dialog */}
-      <Post />
-
-      {/* Edit Tweet Dialog */}
-      <EditTweet />
-
-      {/* Footer */}
-      {isSidebarVisible &&
-        <Copyright />
-      }
-
-      {/* Snackbar */}
-      <Snackbar open={isSnackOpen} autoHideDuration={2000} onClose={closeSnack}>
-        <Alert onClose={closeSnack} severity={snakcSeverity}>
-          {snackMessage}
-        </Alert>
-      </Snackbar>
-    </GradientBackground>
-  )
+            <SellMenu
+              disabled={status === "loading" || status === "unconfigured"}
+              onSellGoods={() => openLoggedIn({ name: "sell" })}
+              onSellSkill={() => openLoggedIn({ name: "skillNew" })}
+            />
+          </div>
+        </div>
+        <nav className="category-nav" aria-label="カテゴリ">
+          <div className="section-tabs" role="tablist" aria-label="モノとスキル">
+            <button role="tab" aria-selected={!inSkills} className={!inSkills ? "selected" : ""} onClick={() => navigate({ name: "home" })}>モノ</button>
+            <button role="tab" aria-selected={inSkills} className={inSkills ? "selected" : ""} onClick={() => navigate({ name: "skills" })}>スキル</button>
+          </div>
+          {["すべて", ...categories].map((c) => (
+            <button key={c} className={"category-link" + (currentCategory === c && (route.name === "home" || route.name === "skills") ? " selected" : "")}
+              onClick={() => {
+                if (inSkills) { setSkillCategory(c); navigate({ name: "skills" }); } else { setProductCategory(c); navigate({ name: "home" }); }
+              }}>{c}</button>
+          ))}
+          {status === "signedIn" && <div className="my-links">
+            <button className={"category-link" + (route.name === "favorites" ? " selected" : "")} onClick={() => navigate({ name: "favorites" })}>お気に入り</button>
+            <button className={"category-link" + (route.name === "mine" || route.name === "edit" ? " selected" : "")} onClick={() => navigate({ name: "mine" })}>出品した商品</button>
+            <button className={"category-link" + (route.name === "requests" ? " selected" : "")} onClick={() => navigate({ name: "requests" })}>スキル依頼</button>
+          </div>}
+        </nav>
+      </header>
+      {notice && <div className={"auth-notice " + notice.kind} role="status">{notice.text}</div>}
+      <main className="market-main">{renderMain()}</main>
+      <footer className="market-footer">
+        <a className="brand" href="#" onClick={(e) => { e.preventDefault(); navigate({ name: "home" }); }}><span className="brand-mark">re</span><span>campus</span></a>
+        <small>Re:Campus</small>
+      </footer>
+      {selected && <ProductDetailModal initial={selected} authStatus={status} currentUid={uid} onClose={() => setSelected(null)}
+        onRequireLogin={() => openAuth("login")} onOpenProduct={setSelected} onProductChanged={reload}
+        favorite={favoriteFor(selected)} onEdit={(p) => navigate({ name: "edit", id: p.id })} />}
+      {authMode && <AuthDialog initialMode={authMode} onClose={() => setAuthMode(null)} onSuccess={(m) => { setAuthMode(null); setNotice({ kind: "success", text: m }); }} />}
+    </div>
+  );
 }
 
+/** 自分の出品の編集。一覧にない商品は API から取り直す。編集できるかの最終判断はバックエンドが行う。 */
+function EditProduct({ id, uid, products, onClose, onSaved }: {
+  id: number; uid: string | null; products: ProductsState; onClose: () => void; onSaved: () => void;
+}) {
+  const fromList = products.state === "ready" ? products.items.find((p) => p.id === id) ?? null : null;
+  const [fetched, setFetched] = useState<{ state: "idle" | "loading" } | { state: "ready"; product: Product } | { state: "error"; message: string }>({ state: "idle" });
+
+  useEffect(() => {
+    if (fromList || products.state === "loading") return;
+    const c = new AbortController();
+    setFetched({ state: "loading" });
+    getProduct(id, c.signal)
+      .then((product) => setFetched({ state: "ready", product }))
+      .catch((e) => { if (!isAbortError(e)) setFetched({ state: "error", message: apiErrorMessage(e, "detail") }); });
+    return () => c.abort();
+  }, [id, fromList, products.state]);
+
+  const product = fromList ?? (fetched.state === "ready" ? fetched.product : null);
+  if (fetched.state === "error") return <div className="list-status error" role="alert"><strong>商品を表示できませんでした</strong><span>{fetched.message}</span><button className="header-link" onClick={onClose}>戻る</button></div>;
+  if (!product) return <div className="list-status" role="status">読み込んでいます…</div>;
+  if (product.seller_uid !== uid) return <div className="list-status error" role="alert"><strong>この商品は編集できません</strong><span>自分が出品した商品だけ編集できます。</span><button className="header-link" onClick={onClose}>戻る</button></div>;
+  return <ListingDialog key={product.id} product={product} onClose={onClose} onSaved={onSaved} />;
+}

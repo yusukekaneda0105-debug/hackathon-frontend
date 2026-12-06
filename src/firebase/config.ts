@@ -1,16 +1,12 @@
-import { initializeApp } from "firebase/app";
-import { getAuth, GoogleAuthProvider } from "firebase/auth";
-
-const firebaseConfig = {
-    apiKey: "AIzaSyBJYAF2fVlb2EKrACC7f8tVqPqu74C2cTI",
-    authDomain: "hackathon-76e20.firebaseapp.com",
-    projectId: "hackathon-76e20",
-    storageBucket: "hackathon-76e20.appspot.com",
-    messagingSenderId: "808489631124",
-    appId: "1:808489631124:web:9f4f82493ec11231e6e381",
-    measurementId: "G-V0MSX9CMV9"
-};
-
-const app = initializeApp(firebaseConfig);
-export const authApp = getAuth(app);
-export const googleProvider = new GoogleAuthProvider();
+import { initializeApp, type FirebaseApp } from "firebase/app";
+import { getAuth, GoogleAuthProvider, type Auth } from "firebase/auth";
+const env=import.meta.env;
+const REQUIRED_ENV_KEYS=["VITE_FIREBASE_API_KEY","VITE_FIREBASE_AUTH_DOMAIN","VITE_FIREBASE_PROJECT_ID","VITE_FIREBASE_APP_ID"] as const;
+export const missingFirebaseEnv:string[]=REQUIRED_ENV_KEYS.filter(key=>!env[key]?.trim());
+export const isFirebaseConfigured=missingFirebaseEnv.length===0;
+function createApp():FirebaseApp|null{if(!isFirebaseConfigured)return null;return initializeApp({apiKey:env.VITE_FIREBASE_API_KEY,authDomain:env.VITE_FIREBASE_AUTH_DOMAIN,projectId:env.VITE_FIREBASE_PROJECT_ID,appId:env.VITE_FIREBASE_APP_ID,storageBucket:env.VITE_FIREBASE_STORAGE_BUCKET||undefined,messagingSenderId:env.VITE_FIREBASE_MESSAGING_SENDER_ID||undefined,measurementId:env.VITE_FIREBASE_MEASUREMENT_ID||undefined});}
+export const firebaseApp=createApp();
+export const firebaseAuth:Auth|null=firebaseApp?getAuth(firebaseApp):null;
+/** 旧 feed/profile コードとの互換用。 */
+export const authApp=firebaseAuth as Auth;
+export const googleProvider=new GoogleAuthProvider();
