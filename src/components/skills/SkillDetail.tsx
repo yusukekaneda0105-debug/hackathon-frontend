@@ -86,7 +86,7 @@ export default function SkillDetail({ id, authStatus, currentUid, onBack, onRequ
           <span className="skill-category">{load.skill.category}</span>
           <h1 id="skill-title">{load.skill.title}</h1>
           <dl className="skill-facts">
-            <div><dt>料金</dt><dd>{skillPrice(load.skill)}<small>（{PRICE_TYPE_LABELS[load.skill.price_type] ?? load.skill.price_type}）</small></dd></div>
+            <div><dt>料金</dt><dd>{skillPrice(load.skill)}{load.skill.price_type === "fixed" && <small>（{PRICE_TYPE_LABELS.fixed}）</small>}</dd></div>
             <div><dt>提供方法</dt><dd>{DELIVERY_LABELS[load.skill.delivery_mode] ?? load.skill.delivery_mode}</dd></div>
             {load.skill.duration_minutes != null && <div><dt>目安の時間</dt><dd>{load.skill.duration_minutes}分</dd></div>}
             <div><dt>出品日</dt><dd>{new Date(load.skill.created_at).toLocaleDateString("ja-JP")}</dd></div>

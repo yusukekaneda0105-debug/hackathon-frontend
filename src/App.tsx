@@ -162,6 +162,8 @@ export default function App() {
     }
   }
   function favoriteFor(p: Product): FavoriteControl | undefined {
+    // 自分の出品にはお気に入りボタンを出さない
+    if (uid !== null && p.seller_uid === uid) return undefined;
     if (status !== "signedIn" || (favorites.state !== "ready" && favorites.state !== "error")) return undefined;
     return {
       on: favorites.state === "ready" && favorites.items.some((f) => f.id === p.id),

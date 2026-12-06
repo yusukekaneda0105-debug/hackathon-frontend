@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ApiError, apiErrorMessage, isAbortError } from "../../api/client";
 import { getProduct, getSimilarProducts, purchaseProduct, type Product, type Purchase, type SimilarProducts } from "../../api/marketplace";
 import type { AuthStatus } from "../../hooks/useAuthUser";
-import { CONDITION_LABELS, productArt, yen } from "./display";
+import { CONDITION_LABELS, yen } from "./display";
 import type { FavoriteControl } from "./ProductCard";
 
 type Props = {
@@ -188,12 +188,11 @@ export default function ProductDetailModal({ initial, authStatus, currentUid, on
             <p className="similar-method">{METHOD_EXPLANATIONS[similar.data.method]}</p>
             <div className="similar-list">
               {similar.data.items.map((item) => {
-                const itemArt = productArt(item);
                 return (
                   <button key={item.id} className="similar-card" onClick={() => onOpenProduct(item)} disabled={busy}>
                     {item.image_url
                       ? <img className="similar-art" src={item.image_url} alt="" loading="lazy" />
-                      : <span className="similar-art" aria-hidden="true">{itemArt.mark}</span>}
+                      : <span className="similar-art photo-empty">写真なし</span>}
                     <span className="similar-info">
                       <strong>{item.title}</strong>
                       <small>¥{yen(item.price_yen)}</small>

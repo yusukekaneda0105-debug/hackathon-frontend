@@ -38,7 +38,7 @@ export default function SkillList({ category, query, currentUid, onOpen }: Props
         <h1>{category === "すべて" ? "スキル一覧" : category}</h1>
         {skills.state === "ready" && <span className="catalog-count">{visible.length}件</span>}
       </div>
-      <p className="section-lead">学生・教職員どうしで、知識や制作スキルを依頼できます。依頼は申し込み制で、出品者が承諾してから進みます。</p>
+      <p className="section-lead">出品されたスキル（学習サポートや制作など）を依頼できます。依頼は申し込み制で、出品者が承諾してから進みます。</p>
       {skills.state === "loading" && <div className="list-status" role="status">スキルを読み込んでいます…</div>}
       {skills.state === "error" && <div className="list-status error" role="alert">
         <strong>スキルを読み込めませんでした</strong><span>{skills.message}</span>
