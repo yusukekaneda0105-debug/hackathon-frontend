@@ -1,17 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
 import { apiErrorMessage, isAbortError } from "../../api/client";
 import { listSkills, type Skill } from "../../api/skills";
-import { DELIVERY_LABELS, skillPrice } from "../marketplace/display";
+import { SKILL_PRICE_KIND, skillPrice } from "../marketplace/display";
+import SkillPhoto from "./SkillPhoto";
 
 type Props = {
   category: string;
   query: string;
   currentUid: string | null;
+  signedIn: boolean;
   onOpen: (id: number) => void;
 };
 type Load = { state: "loading" } | { state: "ready"; items: Skill[] } | { state: "error"; message: string };
 
-export default function SkillList({ category, query, currentUid, onOpen }: Props) {
+export default function SkillList({ category, query, currentUid, signedIn, onOpen }: Props) {
   const [skills, setSkills] = useState<Load>({ state: "loading" });
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -47,14 +49,16 @@ export default function SkillList({ category, query, currentUid, onOpen }: Props
       {skills.state === "ready" && skills.items.length > 0 && visible.length === 0 && <div className="empty-state">該当するスキルがありません。</div>}
       {visible.length > 0 && <div className="skill-grid">
         {visible.map((s) => (
-          <button key={s.id} className={"skill-card" + (s.status !== "active" ? " inactive" : "")} onClick={() => onOpen(s.id)}>
-            <span className="skill-card-top"><span className="skill-category">{s.category}</span>{s.status !== "active" && <span className="skill-paused">受付停止中</span>}</span>
+          // 写真・スキル名・価格を中心にしたカード（星評価・レビューは出さない）
+          <button key={s.id} className={"skill-card" + (s.status !== "active" ? " inactive" : "")} onClick={() => onOpen(s.id)}
+            aria-label={s.title + "、" + skillPrice(s) + (SKILL_PRICE_KIND[s.price_type] ? "（" + SKILL_PRICE_KIND[s.price_type] + "）" : "")}>
+            <SkillPhoto imagePath={s.image_path ?? null} signedIn={signedIn} className="skill-card-photo" />
             <strong className="skill-card-title">{s.title}</strong>
-            <span className="skill-card-desc">{s.description}</span>
-            <span className="skill-card-bottom">
+            <span className="skill-card-price">
               <b className="skill-price">{skillPrice(s)}</b>
-              <small>{DELIVERY_LABELS[s.delivery_mode] ?? s.delivery_mode}{currentUid === s.seller_uid ? " ・ あなたの出品" : ""}</small>
+              {SKILL_PRICE_KIND[s.price_type] && <span className="price-kind">{SKILL_PRICE_KIND[s.price_type]}</span>}
             </span>
+            <small className="skill-card-meta">{s.category}{currentUid === s.seller_uid ? " ・ あなたの出品" : ""}{s.status !== "active" ? " ・ 受付停止中" : ""}</small>
           </button>
         ))}
       </div>}

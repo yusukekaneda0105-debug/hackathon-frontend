@@ -43,6 +43,21 @@ export const PRICE_TYPE_LABELS: Record<PriceType, string> = {
   quote: "見積もり相談",
 };
 
+/**
+ * カードで料金の種類を区別する短いラベル。
+ * 時間単価は価格欄の「/ 時間」、見積もり相談は「見積もり相談」で区別できるので、重ねて表示しない。
+ */
+export const SKILL_PRICE_KIND: Record<PriceType, string | null> = {
+  fixed: "固定料金",
+  hourly: null,
+  quote: null,
+};
+
+/** スキル出品の掲載状態。API が返す値だけを表示用の言葉にする（知らない値はそのまま出す）。 */
+export const SKILL_STATUS_LABELS: Partial<Record<string, string>> = {
+  active: "掲載中",
+};
+
 export const REQUEST_STATUS_LABELS: Record<SkillRequestStatus, string> = {
   requested: "返答待ち",
   accepted: "承諾済み",

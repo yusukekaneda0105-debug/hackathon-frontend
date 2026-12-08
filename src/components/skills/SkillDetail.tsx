@@ -3,6 +3,7 @@ import { apiErrorMessage, isAbortError } from "../../api/client";
 import { getSkill, requestSkill, type Skill } from "../../api/skills";
 import type { AuthStatus } from "../../hooks/useAuthUser";
 import { DELIVERY_LABELS, PRICE_TYPE_LABELS, skillPrice } from "../marketplace/display";
+import SkillPhoto from "./SkillPhoto";
 
 type Props = {
   id: number;
@@ -11,11 +12,13 @@ type Props = {
   onBack: () => void;
   onRequireLogin: () => void;
   onOpenRequests: () => void;
+  /** 自分の出品のときに編集フォームを開く */
+  onEdit: (skill: Skill) => void;
 };
 type Load = { state: "loading" } | { state: "ready"; skill: Skill } | { state: "error"; message: string };
 type Send = { step: "idle" } | { step: "sending" } | { step: "done" } | { step: "error"; message: string };
 
-export default function SkillDetail({ id, authStatus, currentUid, onBack, onRequireLogin, onOpenRequests }: Props) {
+export default function SkillDetail({ id, authStatus, currentUid, onBack, onRequireLogin, onOpenRequests, onEdit }: Props) {
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [message, setMessage] = useState("");
   const [send, setSend] = useState<Send>({ step: "idle" });
@@ -61,7 +64,12 @@ export default function SkillDetail({ id, authStatus, currentUid, onBack, onRequ
         <small className="modal-caption">依頼にはログインが必要です。</small>
       </>;
     }
-    if (currentUid === skill.seller_uid) return <button className="modal-primary" disabled>あなたの出品です</button>;
+    if (currentUid === skill.seller_uid) {
+      return <>
+        <button className="modal-primary" disabled>あなたの出品です</button>
+        <button className="header-link" onClick={() => onEdit(skill)}>このスキルを編集する</button>
+      </>;
+    }
     const busy = send.step === "sending";
     return (
       <form className="request-form" onSubmit={submit} noValidate>
@@ -83,6 +91,7 @@ export default function SkillDetail({ id, authStatus, currentUid, onBack, onRequ
       {load.state === "error" && <div className="list-status error" role="alert"><strong>スキルを表示できませんでした</strong><span>{load.message}</span></div>}
       {load.state === "ready" && <div className="skill-detail-body">
         <div className="skill-detail-main">
+          <SkillPhoto imagePath={load.skill.image_path ?? null} signedIn={authStatus === "signedIn"} className="skill-detail-photo" />
           <span className="skill-category">{load.skill.category}</span>
           <h1 id="skill-title">{load.skill.title}</h1>
           <dl className="skill-facts">
