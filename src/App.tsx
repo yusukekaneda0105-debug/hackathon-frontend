@@ -3,6 +3,8 @@ import "./App.css";
 import AuthDialog, { type AuthMode } from "./components/marketplace/AuthDialog";
 import ListingDialog from "./components/marketplace/ListingDialog";
 import SellMenu from "./components/marketplace/SellMenu";
+import MenuButton from "./components/marketplace/MenuButton";
+import { MyListingsPage, MyPage, MyPurchasesPage } from "./components/account/AccountPages";
 import ProductCard, { type FavoriteControl } from "./components/marketplace/ProductCard";
 import ProductDetailModal from "./components/marketplace/ProductDetailModal";
 import { CATEGORIES, SKILL_CATEGORIES } from "./components/marketplace/display";
@@ -13,19 +15,25 @@ import SkillRequests from "./components/skills/SkillRequests";
 import { useAuthUser } from "./hooks/useAuthUser";
 import { authErrorMessage, missingFirebaseEnv, signOutCurrentUser } from "./firebase/emailAuth";
 import { apiErrorMessage, isAbortError } from "./api/client";
+import { getSkill, type Skill } from "./api/skills";
 import { addFavorite, getProduct, listFavorites, listProducts, removeFavorite, type Product } from "./api/marketplace";
 
 // ---- 画面の切り替え（URL の # 以降で表す。再読み込みしても同じ画面に戻れる） ----
 type Route =
-  | { name: "home" } | { name: "sell" } | { name: "mine" } | { name: "favorites" } | { name: "edit"; id: number }
-  | { name: "skills" } | { name: "skillNew" } | { name: "skill"; id: number } | { name: "requests" };
+  | { name: "home" } | { name: "sell" } | { name: "mine"; tab?: "skills" } | { name: "favorites" } | { name: "edit"; id: number }
+  | { name: "account" } | { name: "purchases" }
+  | { name: "skills" } | { name: "skillNew" } | { name: "skill"; id: number } | { name: "skillEdit"; id: number } | { name: "requests" };
 
 function parseRoute(hash: string): Route {
   const path = hash.replace(/^#\/?/, "");
   const id = (prefix: string) => { const m = path.match(new RegExp("^" + prefix + "/(\\d+)$")); return m ? Number(m[1]) : null; };
   if (path === "sell") return { name: "sell" };
   if (path === "mine") return { name: "mine" };
+  if (path === "mine/skills") return { name: "mine", tab: "skills" };
   if (path === "favorites") return { name: "favorites" };
+  if (path === "account") return { name: "account" };
+  if (path === "purchases") return { name: "purchases" };
+  const skillEditId = path.match(/^skills\/(\d+)\/edit$/); if (skillEditId) return { name: "skillEdit", id: Number(skillEditId[1]) };
   if (path === "skills") return { name: "skills" };
   if (path === "skills/new") return { name: "skillNew" };
   if (path === "requests") return { name: "requests" };
@@ -36,14 +44,16 @@ function parseRoute(hash: string): Route {
 function routeHash(route: Route) {
   switch (route.name) {
     case "home": return "#";
+    case "mine": return route.tab === "skills" ? "#mine/skills" : "#mine";
     case "edit": return "#edit/" + route.id;
     case "skill": return "#skills/" + route.id;
     case "skillNew": return "#skills/new";
+    case "skillEdit": return "#skills/" + route.id + "/edit";
     default: return "#" + route.name;
   }
 }
-const SKILL_ROUTES: Route["name"][] = ["skills", "skillNew", "skill", "requests"];
-const LOGIN_ROUTES: Route["name"][] = ["sell", "mine", "favorites", "edit", "skillNew", "requests"];
+const SKILL_ROUTES: Route["name"][] = ["skills", "skillNew", "skill", "skillEdit", "requests"];
+const LOGIN_ROUTES: Route["name"][] = ["sell", "mine", "favorites", "edit", "account", "purchases", "skillNew", "skillEdit", "requests"];
 
 type ProductsState = { state: "loading" } | { state: "ready"; items: Product[] } | { state: "error"; message: string };
 type FavoritesState = { state: "off" } | { state: "loading" } | { state: "ready"; items: Product[] } | { state: "error"; message: string };
@@ -57,6 +67,8 @@ export default function App() {
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<Product | null>(null);
   const [authMode, setAuthMode] = useState<AuthMode | null>(null);
+  // スキル編集フォームを閉じたあとの戻り先（「出品した商品」から開いたときはそこへ戻る）
+  const [skillEditReturn, setSkillEditReturn] = useState<Route | null>(null);
   const [notice, setNotice] = useState<{ kind: "success" | "error"; text: string } | null>(null);
   const [signingOut, setSigningOut] = useState(false);
   const [products, setProducts] = useState<ProductsState>({ state: "loading" });
@@ -128,6 +140,14 @@ export default function App() {
       setAuthMode("login");
     }
   }
+  /** 購入履歴の行から商品詳細を開く（購入記録には商品の一部しか含まれないため取り直す） */
+  async function openProductById(id: number) {
+    try {
+      setSelected(await getProduct(id));
+    } catch (e) {
+      setNotice({ kind: "error", text: apiErrorMessage(e, "detail") });
+    }
+  }
   function openAuth(m: AuthMode) { setSelected(null); setAuthMode(m); }
 
   async function signOut() {
@@ -181,14 +201,12 @@ export default function App() {
       [p.title, p.category, p.brand ?? "", p.description].join(" ").toLocaleLowerCase("ja-JP").includes(q));
   }, [products, productCategory, query]);
 
-  const mine = products.state === "ready" && uid ? products.items.filter((p) => p.seller_uid === uid) : [];
-
-  function productGrid(items: Product[], options: { edit?: boolean } = {}) {
+  function productGrid(items: Product[]) {
     return (
       <div className="catalog-grid">
         {items.map((p) => (
           <ProductCard key={p.id} product={p} own={uid === p.seller_uid} onOpen={() => setSelected(p)}
-            favorite={favoriteFor(p)} onEdit={options.edit ? () => navigate({ name: "edit", id: p.id }) : undefined} />
+            favorite={favoriteFor(p)} />
         ))}
       </div>
     );
@@ -219,13 +237,15 @@ export default function App() {
           navigate({ name: "mine" }); setNotice({ kind: "success", text: "変更を保存しました。" }); reload();
         }} />;
       case "mine":
-        return <>
-          <div className="catalog-heading"><h1>出品した商品</h1>{products.state === "ready" && <span className="catalog-count">{mine.length}件</span>}</div>
-          {productsStatus()}
-          {products.state === "ready" && mine.length === 0 && <div className="empty-state">出品した商品はまだありません。<button className="inline-link" onClick={() => navigate({ name: "sell" })}>出品する</button></div>}
-          {mine.length > 0 && productGrid(mine, { edit: true })}
-          {products.state === "ready" && <p className="catalog-note">新しい順に最大100件の商品から表示しています。</p>}
-        </>;
+        return <MyListingsPage tab={route.tab === "skills" ? "skills" : "goods"} onTab={(t) => navigate(t === "skills" ? { name: "mine", tab: "skills" } : { name: "mine" })}
+          reloadKey={reloadKey} signedIn={status === "signedIn"}
+          onOpen={setSelected} onEdit={(p) => navigate({ name: "edit", id: p.id })} onSell={() => navigate({ name: "sell" })}
+          onOpenSkill={(id) => navigate({ name: "skill", id })} onSellSkill={() => navigate({ name: "skillNew" })}
+          onEditSkill={(id) => { setSkillEditReturn({ name: "mine", tab: "skills" }); navigate({ name: "skillEdit", id }); }} />;
+      case "purchases":
+        return <MyPurchasesPage reloadKey={reloadKey} onOpenProduct={openProductById} />;
+      case "account":
+        return <MyPage email={user?.email ?? null} onMine={() => navigate({ name: "mine" })} onPurchases={() => navigate({ name: "purchases" })} />;
       case "favorites":
         return <>
           <div className="catalog-heading"><h1>お気に入り</h1>{favorites.state === "ready" && <span className="catalog-count">{favorites.items.length}件</span>}</div>
@@ -238,12 +258,19 @@ export default function App() {
           {favorites.state === "ready" && favorites.items.length > 0 && productGrid(favorites.items)}
         </>;
       case "skills":
-        return <SkillList category={skillCategory} query={query} currentUid={uid} onOpen={(id) => navigate({ name: "skill", id })} />;
+        return <SkillList category={skillCategory} query={query} currentUid={uid} signedIn={status === "signedIn"} onOpen={(id) => navigate({ name: "skill", id })} />;
       case "skill":
         return <SkillDetail id={route.id} authStatus={status} currentUid={uid} onBack={() => navigate({ name: "skills" })}
-          onRequireLogin={() => openAuth("login")} onOpenRequests={() => navigate({ name: "requests" })} />;
+          onRequireLogin={() => openAuth("login")} onOpenRequests={() => navigate({ name: "requests" })}
+          onEdit={(s) => { setSkillEditReturn(null); navigate({ name: "skillEdit", id: s.id }); }} />;
+      case "skillEdit": {
+        const back = skillEditReturn ?? { name: "skill" as const, id: route.id };
+        return <EditSkill id={route.id} uid={uid} backLabel={skillEditReturn ? "出品した商品へ戻る" : undefined} onClose={() => navigate(back)} onSaved={() => {
+          setNotice({ kind: "success", text: "変更を保存しました。" }); reload(); navigate(back);
+        }} />;
+      }
       case "skillNew":
-        return <SkillForm onClose={() => navigate({ name: "skills" })} onCreated={(s) => {
+        return <SkillForm onClose={() => navigate({ name: "skills" })} onSaved={(s) => {
           setNotice({ kind: "success", text: "スキルを出品しました。" }); navigate({ name: "skill", id: s.id });
         }} />;
       case "requests":
@@ -289,10 +316,22 @@ export default function App() {
                 <button className="market-login" onClick={() => openAuth("login")}>ログイン</button>
                 <button className="market-signup" onClick={() => openAuth("signup")}>新規登録</button>
               </>}
-              {status === "signedIn" && user && <>
-                <span className="auth-email" title={user.email ?? undefined}>{user.email}</span>
-                <button className="market-login" onClick={signOut} disabled={signingOut}>{signingOut ? "処理中…" : "ログアウト"}</button>
-              </>}
+              {status === "signedIn" && user && (
+                <MenuButton
+                  buttonClassName="account-button"
+                  buttonLabel={"アカウントメニュー：" + (user.email ?? "ログイン中")}
+                  menuLabel="アカウント"
+                  disabled={signingOut}
+                  items={[
+                    { label: "マイページ", onSelect: () => navigate({ name: "account" }) },
+                    { label: "出品した商品", onSelect: () => navigate({ name: "mine" }) },
+                    { label: "購入した商品", onSelect: () => navigate({ name: "purchases" }) },
+                    { label: "ログアウト", onSelect: signOut },
+                  ]}
+                >
+                  <span className="auth-email" title={user.email ?? undefined}>{signingOut ? "処理中…" : user.email}</span>
+                </MenuButton>
+              )}
             </div>
             <SellMenu
               disabled={status === "loading" || status === "unconfigured"}
@@ -314,8 +353,6 @@ export default function App() {
           ))}
           {status === "signedIn" && <div className="my-links">
             <button className={"category-link" + (route.name === "favorites" ? " selected" : "")} onClick={() => navigate({ name: "favorites" })}>お気に入り</button>
-            <button className={"category-link" + (route.name === "mine" || route.name === "edit" ? " selected" : "")} onClick={() => navigate({ name: "mine" })}>出品した商品</button>
-            <button className={"category-link" + (route.name === "requests" ? " selected" : "")} onClick={() => navigate({ name: "requests" })}>スキル依頼</button>
           </div>}
         </nav>
       </header>
@@ -355,4 +392,23 @@ function EditProduct({ id, uid, products, onClose, onSaved }: {
   if (!product) return <div className="list-status" role="status">読み込んでいます…</div>;
   if (product.seller_uid !== uid) return <div className="list-status error" role="alert"><strong>この商品は編集できません</strong><span>自分が出品した商品だけ編集できます。</span><button className="header-link" onClick={onClose}>戻る</button></div>;
   return <ListingDialog key={product.id} product={product} onClose={onClose} onSaved={onSaved} />;
+}
+
+/** 自分のスキル出品の編集。最新のスキルを取り直してから開く。編集できるかの最終判断はバックエンドが行う。 */
+function EditSkill({ id, uid, onClose, onSaved, backLabel }: { id: number; uid: string | null; onClose: () => void; onSaved: (skill: Skill) => void; backLabel?: string }) {
+  const [load, setLoad] = useState<{ state: "loading" } | { state: "ready"; skill: Skill } | { state: "error"; message: string }>({ state: "loading" });
+
+  useEffect(() => {
+    const c = new AbortController();
+    setLoad({ state: "loading" });
+    getSkill(id, c.signal)
+      .then((skill) => setLoad({ state: "ready", skill }))
+      .catch((e) => { if (!isAbortError(e)) setLoad({ state: "error", message: apiErrorMessage(e, "skill") }); });
+    return () => c.abort();
+  }, [id]);
+
+  if (load.state === "error") return <div className="list-status error" role="alert"><strong>スキルを表示できませんでした</strong><span>{load.message}</span><button className="header-link" onClick={onClose}>戻る</button></div>;
+  if (load.state === "loading") return <div className="list-status" role="status">読み込んでいます…</div>;
+  if (load.skill.seller_uid !== uid) return <div className="list-status error" role="alert"><strong>このスキルは編集できません</strong><span>自分が出品したスキルだけ編集できます。</span><button className="header-link" onClick={onClose}>戻る</button></div>;
+  return <SkillForm key={load.skill.id} skill={load.skill} onClose={onClose} onSaved={onSaved} backLabel={backLabel} />;
 }

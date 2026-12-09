@@ -338,3 +338,44 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .sell-menu-list button:hover,.sell-menu-list button:focus-visible{background:#eef5f0;outline:none}.sell-menu-list button:focus-visible{box-shadow:inset 0 0 0 2px #28764f}
 .sell-menu-list strong{font-size:14px}.sell-menu-list small{color:#5c6c62;font-size:11px}
 @media(max-width:360px){.market-header-main>.brand>span:not(.brand-mark){display:none}.market-header-actions{gap:6px}}
+/* ===== アカウントメニュー ===== */
+.account-button{display:inline-flex;align-items:center;min-height:42px;max-width:220px;padding:0 12px;border:1px solid #d9dfdb;border-radius:6px;color:#202a25;background:#fff;font-size:13px}
+.account-button:hover{border-color:#28764f}.account-button .auth-email{display:block;max-width:170px;overflow:hidden;color:inherit;font-size:13px;text-overflow:ellipsis;white-space:nowrap}
+/* ===== 出品した商品・購入した商品（行の一覧） ===== */
+.history-list{margin:0;padding:0;list-style:none;border-top:1px solid #e3e8e5}
+.history-row{display:flex;align-items:center;gap:12px;border-bottom:1px solid #e3e8e5}
+.history-open{flex:1;min-width:0;display:flex;align-items:center;gap:16px;padding:14px 4px;border:0;color:#202a25;background:none;text-align:left}
+.history-open:hover .history-title{text-decoration:underline}
+.history-thumb{flex:none;width:72px;height:72px;display:grid;place-items:center;overflow:hidden;border-radius:5px;background:#f0f3f1}
+.history-thumb img{width:100%;height:100%;object-fit:cover}.history-thumb .photo-empty{font-size:11px}
+.history-info{min-width:0;display:flex;flex-direction:column;gap:4px}
+.history-title{overflow:hidden;font-size:14px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
+.history-price{color:#174b34;font-size:15px;font-weight:700}
+.history-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;color:#5c6c62;font-size:12px}
+.history-status{padding:2px 8px;border-radius:999px;color:#205d3d;background:#e3efe7;font-weight:700}.history-status.sold{color:#5c6c62;background:#eceeed}
+.history-action{flex:none;min-height:40px;padding:0 14px;border:1px solid #28764f;border-radius:6px;color:#205d3d;background:#fff;font-size:13px;font-weight:600}
+.history-action-note{flex:none;max-width:120px;color:#5c6c62;font-size:11px;text-align:right}
+.history-more{display:block;min-height:44px;margin:20px auto 0;padding:0 28px;border:1px solid #28764f;border-radius:6px;color:#205d3d;background:#fff;font-weight:600}
+/* ===== マイページ ===== */
+.my-page{max-width:640px}
+.my-page-facts{margin:0 0 20px;padding:14px 16px;border:1px solid #d9dfdb;border-radius:6px}.my-page-facts dt{color:#526258;font-size:11px}.my-page-facts dd{margin:4px 0 0;font-size:14px;font-weight:600;word-break:break-all}
+.my-page-links{margin:0;padding:0;list-style:none;border-top:1px solid #e3e8e5}.my-page-links button{width:100%;min-height:52px;padding:0 4px;border:0;border-bottom:1px solid #e3e8e5;color:#202a25;background:none;font-size:14px;text-align:left}.my-page-links button::after{content:"›";float:right;color:#5c6c62}
+/* ===== スキル：写真・スキル名・価格を中心にしたカード ===== */
+.skill-photo{position:relative;display:grid;place-items:center;overflow:hidden;background:#f0f3f1}.skill-photo img{width:100%;height:100%;object-fit:cover}
+.skill-card{padding:0;gap:6px;border:0}.skill-card:hover{box-shadow:none}.skill-card:hover .skill-card-title{text-decoration:underline}
+.skill-card-photo{aspect-ratio:4/3;border-radius:5px}
+.skill-card-title{display:-webkit-box;overflow:hidden;font-size:15px;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.skill-card-price{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}
+.price-kind{padding:1px 7px;border:1px solid #c9d6c6;border-radius:999px;color:#205d3d;font-size:11px;font-weight:600}
+.skill-card-meta{color:#5c6c62;font-size:11px}
+.skill-detail-photo{aspect-ratio:16/9;margin-bottom:16px;border-radius:6px}
+.photo-picker .skill-photo.photo-preview{aspect-ratio:4/3}
+@media(max-width:720px){.account-button{min-height:38px;max-width:132px;padding:0 9px}.account-button .auth-email{display:block;max-width:96px;font-size:12px}.history-thumb{width:60px;height:60px}.history-open{gap:12px}.history-action{padding:0 10px;font-size:12px}}
+@media(max-width:360px){.account-button{max-width:112px}.account-button .auth-email{max-width:76px}}
+.history-tabs{display:inline-flex;margin:0 0 16px}
+.history-price .price-kind{margin-left:8px;vertical-align:middle}
+.history-status.pending{color:#7a4a12;background:#fbefd9}
+.history-action-group{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.history-action:disabled{border-color:#c9d0cc;color:#8a948e;background:#f4f6f5;cursor:not-allowed}
+.history-thumb.skill-photo{display:grid}
+@media(max-width:720px){.history-row{flex-wrap:wrap;gap:0 12px}.history-open{flex:1 1 220px}.history-action,.history-action-group{margin:0 0 12px auto}.history-action-note{max-width:none}}
