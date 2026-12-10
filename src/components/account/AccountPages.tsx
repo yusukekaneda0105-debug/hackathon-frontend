@@ -57,7 +57,7 @@ function ListFooter({ loading, error, done, empty, count, onMore, onRetry, what 
 // ---- 出品した商品（モノ・スキルの切り替え） ----
 export type MineTab = "goods" | "skills";
 
-export function MyListingsPage({ tab, onTab, reloadKey, signedIn, onOpen, onEdit, onSell, onOpenSkill, onEditSkill, onSellSkill }: {
+export function MyListingsPage({ tab, onTab, reloadKey, signedIn, onOpen, onEdit, onWithdraw, onSell, onOpenSkill, onEditSkill, onSellSkill }: {
   tab: MineTab; onTab: (tab: MineTab) => void; reloadKey: number; signedIn: boolean;
   onOpen: (product: Product) => void; onEdit: (product: Product) => void; onWithdraw: (product: Product) => void; onSell: () => void;
   onOpenSkill: (id: number) => void; onEditSkill: (id: number) => void; onSellSkill: () => void;
