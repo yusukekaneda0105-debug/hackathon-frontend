@@ -16,7 +16,7 @@ import { useAuthUser } from "./hooks/useAuthUser";
 import { authErrorMessage, missingFirebaseEnv, signOutCurrentUser } from "./firebase/emailAuth";
 import { apiErrorMessage, isAbortError } from "./api/client";
 import { getSkill, type Skill } from "./api/skills";
-import { addFavorite, getProduct, listFavorites, listProducts, removeFavorite, type Product } from "./api/marketplace";
+import { addFavorite, getProduct, listFavorites, listProducts, removeFavorite, withdrawProduct, type Product } from "./api/marketplace";
 
 // ---- 画面の切り替え（URL の # 以降で表す。再読み込みしても同じ画面に戻れる） ----
 type Route =
@@ -150,6 +150,20 @@ export default function App() {
   }
   function openAuth(m: AuthMode) { setSelected(null); setAuthMode(m); }
 
+  async function withdrawListing(product: Product) {
+    const confirmed = window.confirm(`「${product.title}」を取り下げますか？\n取り下げ後は商品一覧と出品一覧から非表示になります。`);
+    if (!confirmed) return;
+    try {
+      await withdrawProduct(product.id);
+      if (selected?.id === product.id) setSelected(null);
+      setNotice({ kind: "success", text: "商品を取り下げました。" });
+      reload();
+      setFavoritesKey((key) => key + 1);
+    } catch (error) {
+      setNotice({ kind: "error", text: apiErrorMessage(error, "withdraw") });
+    }
+  }
+
   async function signOut() {
     setSigningOut(true);
     try {
@@ -239,7 +253,7 @@ export default function App() {
       case "mine":
         return <MyListingsPage tab={route.tab === "skills" ? "skills" : "goods"} onTab={(t) => navigate(t === "skills" ? { name: "mine", tab: "skills" } : { name: "mine" })}
           reloadKey={reloadKey} signedIn={status === "signedIn"}
-          onOpen={setSelected} onEdit={(p) => navigate({ name: "edit", id: p.id })} onSell={() => navigate({ name: "sell" })}
+          onOpen={setSelected} onEdit={(p) => navigate({ name: "edit", id: p.id })} onWithdraw={withdrawListing} onSell={() => navigate({ name: "sell" })}
           onOpenSkill={(id) => navigate({ name: "skill", id })} onSellSkill={() => navigate({ name: "skillNew" })}
           onEditSkill={(id) => { setSkillEditReturn({ name: "mine", tab: "skills" }); navigate({ name: "skillEdit", id }); }} />;
       case "purchases":

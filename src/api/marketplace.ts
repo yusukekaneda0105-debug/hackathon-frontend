@@ -25,6 +25,11 @@ export function updateProduct(id: number, body: ProductUpdate) {
   return apiRequest<Product>("/api/v1/products/" + id, { method: "PATCH", body, auth: true });
 }
 
+/** 販売中の商品を出品者本人が取り下げる。成功時は 204。 */
+export function withdrawProduct(id: number) {
+  return apiRequest<null>("/api/v1/products/" + id + "/withdraw", { method: "POST", auth: true });
+}
+
 /**
  * お気に入り一覧。応答の形がまだ確定していないため、
  * 「商品の配列」「{ items: 商品[] }」「{ product: 商品 }[]」のどれでも商品の配列にそろえる。

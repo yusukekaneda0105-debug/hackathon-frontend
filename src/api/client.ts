@@ -112,7 +112,7 @@ const FIELD_LABELS: Record<string, string> = {
 export type ApiContext =
   | "load" | "detail" | "similar" | "estimate" | "create" | "purchase" | "generate"
   | "update" | "favorite" | "skills" | "skill" | "skillCreate" | "request" | "requests" | "requestUpdate"
-  | "skillUpdate" | "myProducts" | "mySkills" | "purchases";
+  | "skillUpdate" | "myProducts" | "mySkills" | "purchases" | "withdraw";
 
 /** 404 のとき「対象が見つからない」と言える場面（それ以外の 404 は API 未実装・接続先違いの可能性） */
 const NOT_FOUND_TEXT: Partial<Record<ApiContext, string>> = {
@@ -120,6 +120,7 @@ const NOT_FOUND_TEXT: Partial<Record<ApiContext, string>> = {
   detail: "この商品は見つかりませんでした。削除された可能性があります。",
   similar: "この商品は見つかりませんでした。削除された可能性があります。",
   update: "この商品は見つかりませんでした。削除された可能性があります。",
+  withdraw: "この商品はすでに取り下げられたか、見つかりません。",
   skill: "このスキルは見つかりませんでした。削除された可能性があります。",
   request: "このスキルは見つかりませんでした。削除された可能性があります。",
   requestUpdate: "この依頼は見つかりませんでした。",
@@ -157,6 +158,8 @@ export function apiErrorMessage(error: unknown, context: ApiContext): string {
   }
   if (status === 405) return "この機能のAPIはバックエンドでまだ利用できません。";
   if (context === "update" && status === 403) return "自分が出品した商品だけ編集できます。";
+  if (context === "withdraw" && status === 403) return "自分が出品した商品だけ取り下げできます。";
+  if (context === "withdraw" && status === 409) return "売り切れた商品は取り下げできません。";
   if (context === "update" && status === 409) return "売り切れた商品は編集できません。";
   if (context === "skillUpdate" && status === 403) return "自分が出品したスキルだけ編集できます。";
   if (context === "skillUpdate" && status === 409) return "進行中の依頼（返答待ち・承諾済み）があるため、このスキルは今は編集できません。依頼が完了・辞退・取消になってから編集してください。";
@@ -179,7 +182,7 @@ export function apiErrorMessage(error: unknown, context: ApiContext): string {
   if (status === 503) {
     if (context === "estimate") return "価格予測モデルを現在利用できません。";
     if (context === "generate") return "Geminiの設定または呼び出しに問題があります。Vertex AIの設定を確認してください。";
-    if (context === "create" || context === "purchase" || context === "update" || context === "favorite" || context === "skillCreate" || context === "request" || context === "requestUpdate" || context === "requests" || context === "skillUpdate" || context === "myProducts" || context === "mySkills" || context === "purchases") return "サーバー側の認証またはデータベースの設定に問題があり、処理できませんでした。";
+    if (context === "create" || context === "purchase" || context === "update" || context === "favorite" || context === "skillCreate" || context === "request" || context === "requestUpdate" || context === "requests" || context === "skillUpdate" || context === "myProducts" || context === "mySkills" || context === "purchases" || context === "withdraw") return "サーバー側の認証またはデータベースの設定に問題があり、処理できませんでした。";
     return "サーバー側のデータベース設定に問題があり、読み込めませんでした。";
   }
   if (status >= 500) return "サーバーでエラーが発生しました。時間をおいて再度お試しください。";
