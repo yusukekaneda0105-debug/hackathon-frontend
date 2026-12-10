@@ -79,7 +79,7 @@ export function MyListingsPage({ tab, onTab, reloadKey, signedIn, onOpen, onEdit
 }
 
 function MyGoodsList({ reloadKey, onOpen, onEdit, onWithdraw, onSell }: {
-  reloadKey: number; onOpen: (product: Product) => void; onEdit: (product: Product) => void; onSell: () => void;
+  reloadKey: number; onOpen: (product: Product) => void; onEdit: (product: Product) => void; onWithdraw: (product: Product) => void; onSell: () => void;
 }) {
   const page = usePaged(listMyProducts, "myProducts", reloadKey);
   return <>
