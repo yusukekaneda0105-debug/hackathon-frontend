@@ -9,6 +9,8 @@ export type TradeNotification = {
   kind: NotificationKind;
   request_id: number;
   event: NotificationEvent;
+  /** 関連するモノ・スキルの現在の出品名。取得できない場合は null */
+  listing_title: string | null;
   created_at: string;
   /** null は未読 */
   read_at: string | null;
@@ -23,6 +25,7 @@ export function listUnreadNotifications(signal?: AbortSignal) {
   return apiRequest<TradeNotification[]>("/api/v1/me/notifications?unread_only=true&limit=100&offset=0", { auth: true, signal });
 }
 
-export function markNotificationRead(id: number) {
-  return apiRequest<TradeNotification>("/api/v1/me/notifications/" + id + "/read", { method: "PATCH", auth: true });
+/** 取引に紐づく自分宛ての未読をまとめて既読にする（取引詳細の取得に成功した後に呼ぶ） */
+export function markTradeNotificationsRead(kind: NotificationKind, requestId: number) {
+  return apiRequest<{ marked_read_count: number }>(`/api/v1/me/notifications/trades/${kind}/${requestId}/read`, { method: "PATCH", auth: true });
 }

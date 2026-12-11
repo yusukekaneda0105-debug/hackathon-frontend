@@ -133,7 +133,7 @@ export default function PurchaseRequestPage({ productId, uid, onBack, onOpenTrad
                 <input type="checkbox" checked={methods.includes(m)}
                   onChange={(e) => setMethods((cur) => e.target.checked ? [...cur, m] : cur.filter((x) => x !== m))} />
                 <span><strong>{DELIVERY_METHOD_LABELS[m]}</strong>
-                  <small>購入者の追加料金 {METHOD_FEES[m].buyer === 0 ? "なし" : `¥${yen(METHOD_FEES[m].buyer)}`}{m === "shipping" ? "（配送手数料）" : ""}</small></span>
+                  <small>追加料金 {METHOD_FEES[m].buyer === 0 ? "なし" : `¥${yen(METHOD_FEES[m].buyer)}`}{m === "shipping" ? "（配送手数料）" : ""}</small></span>
               </label>
             ))}
             {DELIVERY_METHODS.filter((m) => !offered.includes(m)).map((m) => (
@@ -173,8 +173,7 @@ export default function PurchaseRequestPage({ productId, uid, onBack, onOpenTrad
           <ul className="checkout-notes">
             <li>依頼を送信しても、まだ購入は確定しません。出品者が承認すると確定します。</li>
             {methods.length > 1 && <li>支払い見込みは方法ごとの金額です。出品者が承認時に選んだ方法の金額になります。</li>}
-            <li>販売手数料10%は出品者が負担します。</li>
-            {wantsShipping && <li>配送業者の模擬送料は、送信時に模擬配送APIが見積もり、出品者の受取額から差し引きます。購入者の負担は配送手数料200円だけです。</li>}
+            {wantsShipping && <li>通常配送の場合、追加料金は配送手数料200円です。</li>}
             <li>{SIMULATION_NOTE}</li>
           </ul>
           {blocked && <p className="form-error" role="alert">{blocked}</p>}

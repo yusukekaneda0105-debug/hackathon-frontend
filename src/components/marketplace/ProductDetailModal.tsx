@@ -129,7 +129,7 @@ export default function ProductDetailModal({ initial, authStatus, currentUid, on
           <div className="modal-methods">
             <span className="form-label">受け取り方法</span>
             {offered.length > 0
-              ? <ul>{offered.map((m) => <li key={m}>{DELIVERY_METHOD_LABELS[m]}<small>{METHOD_FEES[m].buyer === 0 ? "追加料金なし" : `購入者 +¥${yen(METHOD_FEES[m].buyer)}`}</small></li>)}</ul>
+              ? <ul>{offered.map((m) => <li key={m}>{DELIVERY_METHOD_LABELS[m]}<small>{isOwn ? METHOD_FEES[m].sellerNote : METHOD_FEES[m].buyer === 0 ? "追加料金なし" : `+¥${yen(METHOD_FEES[m].buyer)}`}</small></li>)}</ul>
               : <small className="trade-muted">受け取り方法の情報がありません。</small>}
           </div>
           {renderPurchaseArea()}

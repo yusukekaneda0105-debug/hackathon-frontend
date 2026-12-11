@@ -48,7 +48,7 @@ export default function TradesPage({ side, kind, onNavigate, reloadKey, notes, o
                 <button onClick={() => onOpenTrade(n.kind === "product" ? "goods" : "skills", n.request_id)}>
                   <span className="notice-dot" aria-hidden="true" />
                   <span className="notice-text"><strong>{notificationText(n.kind, n.event)}</strong>
-                    <small>{n.kind === "product" ? "モノ" : "スキル"}の取引 #{n.request_id}・{formatDate(n.created_at)}</small></span>
+                    <small>{n.listing_title ?? `${n.kind === "product" ? "モノ" : "スキル"}の取引 #${n.request_id}`}・{formatDate(n.created_at)}</small></span>
                   <span className="notice-open">開く ›</span>
                 </button>
               </li>
@@ -114,7 +114,7 @@ function GoodsList({ role, filter, reloadKey, notes, onOpen }: ListProps) {
                 <span className="history-meta">{t.selected_method ? `受け取り：${DELIVERY_METHOD_LABELS[t.selected_method]}` : `希望：${t.requested_methods.map((m) => DELIVERY_METHOD_LABELS[m]).join("・")}`}</span>
               </span>
               <span className="trade-card-side">
-                <span className={"request-status trade-" + (t.fulfillment_status ?? t.status)}>{tradeBadge(t)}</span>
+                <span className={"request-status trade-" + (t.fulfillment_status ?? t.status)}>{tradeBadge(t, role)}</span>
                 <span className="trade-card-open">開く ›</span>
               </span>
             </button>

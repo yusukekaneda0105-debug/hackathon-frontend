@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isAbortError } from "../api/client";
 import {
-  getUnreadCount, listUnreadNotifications, markNotificationRead,
+  getUnreadCount, listUnreadNotifications, markTradeNotificationsRead,
   type NotificationKind, type TradeNotification,
 } from "../api/notifications";
 
@@ -18,7 +18,7 @@ export type Notifications = {
   arrivals: number;
   refresh: () => void;
   isUnread: (kind: NotificationKind, requestId: number) => boolean;
-  /** 取引を開いて内容を表示したときに、その取引の未読通知をすべて既読にする */
+  /** 取引の詳細を取得できたときに、その取引の自分宛て未読をまとめて既読にする（API が一括で処理する） */
   markReadFor: (kind: NotificationKind, requestId: number) => Promise<void>;
 };
 
@@ -29,7 +29,6 @@ export function useNotifications(signedIn: boolean, refreshKey: unknown): Notifi
   const [arrivals, setArrivals] = useState(0);
   const seq = useRef(0);
   const maxSeen = useRef(0);
-  const unreadRef = useRef<TradeNotification[]>([]);
 
   const load = useCallback(async () => {
     if (!signedIn) return;
@@ -39,7 +38,6 @@ export function useNotifications(signedIn: boolean, refreshKey: unknown): Notifi
       if (mine !== seq.current) return; // 後から始めた取得の結果を優先する
       setCount(c.unread_count);
       setUnread(list);
-      unreadRef.current = list;
       setError(false);
       const top = list.reduce((m, n) => Math.max(m, n.id), 0);
       if (top > maxSeen.current) {
@@ -55,7 +53,7 @@ export function useNotifications(signedIn: boolean, refreshKey: unknown): Notifi
   useEffect(() => {
     if (!signedIn) {
       seq.current++;
-      setCount(0); setUnread([]); setError(false); unreadRef.current = []; maxSeen.current = 0;
+      setCount(0); setUnread([]); setError(false); maxSeen.current = 0;
       return;
     }
     load();
@@ -79,14 +77,10 @@ export function useNotifications(signedIn: boolean, refreshKey: unknown): Notifi
     unread.some((n) => n.kind === kind && n.request_id === requestId), [unread]);
 
   const markReadFor = useCallback(async (kind: NotificationKind, requestId: number) => {
-    const targets = unreadRef.current.filter((n) => n.kind === kind && n.request_id === requestId);
-    if (targets.length === 0) return;
-    // サーバーが既読を記録できたものだけ未読一覧から外す
-    const results = await Promise.allSettled(targets.map((n) => markNotificationRead(n.id)));
-    const done = new Set(targets.filter((_, i) => results[i].status === "fulfilled").map((n) => n.id));
-    if (done.size > 0) {
-      unreadRef.current = unreadRef.current.filter((n) => !done.has(n.id));
-      setUnread(unreadRef.current);
+    try {
+      await markTradeNotificationsRead(kind, requestId);
+    } catch {
+      // 既読にできなくても取引の表示は続ける。未読は次回の取得でそのまま表示される
     }
     await load();
   }, [load]);

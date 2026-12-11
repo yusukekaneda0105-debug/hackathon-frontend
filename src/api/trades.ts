@@ -11,7 +11,7 @@ export type TradeStatus = "pending" | "purchased" | "rejected" | "cancelled";
 export type SettlementStatus = "estimated" | "mock_settled" | "none";
 export type MockShippingStatus = "mock_label_created" | "mock_in_transit" | "mock_delivered";
 /** 購入確定後の受け取りの進み具合（API契約「承認・取消・模擬配送」の表） */
-export type FulfillmentStatus = "awaiting_campus_meetup" | "awaiting_campus_box" | "awaiting_shipping" | "completed";
+export type FulfillmentStatus = "awaiting_campus_meetup" | "awaiting_campus_box" | "awaiting_shipping" | "awaiting_shipping_receipt" | "completed";
 
 export type ShippingDestination = { postal_code: string; address_line: string };
 
@@ -94,7 +94,7 @@ export function advanceMockShipping(id: number, status: "mock_in_transit" | "moc
   return apiRequest<Trade>("/api/v1/purchase-requests/" + id + "/shipping", { method: "PATCH", body: { status }, auth: true });
 }
 
-/** 購入者が手渡し・ボックスの模擬受け取りを確認して取引を完了する（本文なし） */
+/** 購入者本人が受け取りを確認して取引を完了する（手渡し・ボックス・配達済みの配送。本文なし） */
 export function completeTrade(id: number) {
   return apiRequest<Trade>("/api/v1/purchase-requests/" + id + "/complete", { method: "PATCH", auth: true });
 }

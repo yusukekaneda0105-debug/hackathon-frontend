@@ -181,10 +181,10 @@ export default function ListingDialog({ product, onClose, onSaved }: Props) {
                 <input type="checkbox" checked={methods.includes(m)}
                   onChange={(e) => setMethods((cur) => e.target.checked ? [...cur, m] : cur.filter((x) => x !== m))} />
                 <span><strong>{DELIVERY_METHOD_LABELS[m]}</strong>
-                  <small>購入者 {METHOD_FEES[m].buyer === 0 ? "追加料金なし" : `+¥${yen(METHOD_FEES[m].buyer)}`}・{METHOD_FEES[m].sellerNote}</small></span>
+                  <small>{METHOD_FEES[m].sellerNote}</small></span>
               </label>
             ))}
-            <small className="method-note">販売手数料10%は出品者負担です。購入者が希望した方法から、承認時に1つを選びます。配送・決済・送金はすべて模擬で、実際には行われません。</small>
+            <small className="method-note">販売手数料として価格の10%が受取額から差し引かれます。購入者が希望した方法から、承認時に1つを選びます。配送・決済・送金はすべて模擬で、実際には行われません。</small>
           </fieldset>
 
           <section className="listing-ai-box">

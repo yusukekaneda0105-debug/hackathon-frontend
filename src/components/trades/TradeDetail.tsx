@@ -6,32 +6,43 @@ const SHIPPING_STEPS: MockShippingStatus[] = ["mock_label_created", "mock_in_tra
 
 export const SIMULATION_NOTE = "模擬取引です。実際の決済・配送・送金は行われません。";
 
-/** 1つの受け取り方法の金額内訳。購入者には支払い側、出品者には受取側も表示する。 */
+/**
+ * 1つの受け取り方法の金額内訳。閲覧者の立場の行だけを表示する。
+ * 購入者: 商品代金・購入者の追加料金・支払額（販売手数料や出品者の受取額は表示しない）
+ * 出品者: 商品代金・販売手数料・ボックス利用料・模擬送料・受取額（購入者の追加料金は表示しない）
+ */
 function FeeTable({ fees, role, settled }: { fees: Fees; role: TradeRole; settled: boolean }) {
-  const payLabel = settled ? "模擬支払額" : "支払い見込み";
-  const proceedsLabel = settled ? "模擬精算額（受取額）" : "受取見込額";
+  const price = fees.buyer_total_yen - fees.buyer_delivery_fee_yen;
+  if (role === "buyer") {
+    return (
+      <div className="fee-table">
+        <h4>{DELIVERY_METHOD_LABELS[fees.method]}</h4>
+        <dl>
+          <div><dt>商品代金</dt><dd>¥{yen(price)}</dd></div>
+          <div><dt>{fees.method === "shipping" ? "配送手数料" : fees.method === "campus_box" ? "ボックス利用料" : "追加料金"}</dt><dd>{fees.buyer_delivery_fee_yen === 0 ? "なし" : `¥${yen(fees.buyer_delivery_fee_yen)}`}</dd></div>
+          <div className="fee-total"><dt>{settled ? "模擬支払額" : "支払い見込み"}</dt><dd>¥{yen(fees.buyer_total_yen)}</dd></div>
+        </dl>
+      </div>
+    );
+  }
   return (
     <div className="fee-table">
       <h4>{DELIVERY_METHOD_LABELS[fees.method]}</h4>
       <dl>
-        <div><dt>商品代金</dt><dd>¥{yen(fees.buyer_total_yen - fees.buyer_delivery_fee_yen)}</dd></div>
-        <div><dt>購入者の追加料金</dt><dd>{fees.buyer_delivery_fee_yen === 0 ? "なし" : `¥${yen(fees.buyer_delivery_fee_yen)}`}</dd></div>
-        <div className="fee-total"><dt>{payLabel}</dt><dd>¥{yen(fees.buyer_total_yen)}</dd></div>
+        <div><dt>商品代金</dt><dd>¥{yen(price)}</dd></div>
+        <div><dt>販売手数料（10%）</dt><dd>−¥{yen(fees.sales_fee_yen)}</dd></div>
+        {fees.seller_box_fee_yen > 0 && <div><dt>ボックス利用料</dt><dd>−¥{yen(fees.seller_box_fee_yen)}</dd></div>}
+        {fees.method === "shipping" && <div><dt>{settled ? "模擬送料（確定）" : "模擬送料（見積）"}</dt><dd>−¥{yen(fees.seller_shipping_cost_yen)}</dd></div>}
+        <div className="fee-total"><dt>{settled ? "模擬精算額（受取額）" : "受取見込額"}</dt><dd className={fees.seller_proceeds_yen < 0 ? "negative" : ""}>{fees.seller_proceeds_yen < 0 ? "−" : ""}¥{yen(Math.abs(fees.seller_proceeds_yen))}</dd></div>
       </dl>
-      {role === "seller" && (
-        <dl className="fee-seller">
-          <div><dt>販売手数料（10%）</dt><dd>−¥{yen(fees.sales_fee_yen)}</dd></div>
-          {fees.seller_box_fee_yen > 0 && <div><dt>ボックス利用料</dt><dd>−¥{yen(fees.seller_box_fee_yen)}</dd></div>}
-          {fees.method === "shipping" && <div><dt>{settled ? "模擬送料（確定）" : "模擬送料（見積）"}</dt><dd>−¥{yen(fees.seller_shipping_cost_yen)}</dd></div>}
-          <div className="fee-total"><dt>{proceedsLabel}</dt><dd className={fees.seller_proceeds_yen < 0 ? "negative" : ""}>{fees.seller_proceeds_yen < 0 ? "−" : ""}¥{yen(Math.abs(fees.seller_proceeds_yen))}</dd></div>
-        </dl>
-      )}
     </div>
   );
 }
 
 export default function TradeDetail({ trade, role }: { trade: Trade; role: TradeRole }) {
-  const shippingInvolved = trade.quoted_shipping_yen !== null || trade.shipping_status !== null;
+  // 購入者には送料（出品者側の差し引き）を見せないため、配送が関わるかは受け取り方法で判断する
+  const shippingInvolved = trade.selected_method === "shipping"
+    || (trade.status === "pending" && trade.requested_methods.includes("shipping") && trade.shipping_destination !== null);
   return (
     <div className="trade-detail">
       <p className="sim-note">{SIMULATION_NOTE}</p>
@@ -55,12 +66,12 @@ export default function TradeDetail({ trade, role }: { trade: Trade; role: Trade
         <section className="mock-shipping" aria-label="模擬配送">
           <h3 className="trade-sub">模擬配送 <small>MockShippingProvider による模擬連携</small></h3>
           <dl className="trade-facts">
-            {trade.quoted_shipping_yen !== null && <div><dt>模擬送料の見積</dt><dd>¥{yen(trade.quoted_shipping_yen)}</dd></div>}
-            {trade.confirmed_shipping_yen !== null && <div><dt>模擬送料（確定）</dt><dd>¥{yen(trade.confirmed_shipping_yen)}</dd></div>}
+            {role === "seller" && trade.quoted_shipping_yen !== null && <div><dt>模擬送料の見積</dt><dd>¥{yen(trade.quoted_shipping_yen)}</dd></div>}
+            {role === "seller" && trade.confirmed_shipping_yen !== null && <div><dt>模擬送料（確定）</dt><dd>¥{yen(trade.confirmed_shipping_yen)}</dd></div>}
             {trade.mock_tracking_number && <div><dt>模擬追跡番号</dt><dd className="mono">{trade.mock_tracking_number}</dd></div>}
-            {trade.shipping_destination && <div><dt>配送先</dt><dd>〒{trade.shipping_destination.postal_code} {trade.shipping_destination.address_line}</dd></div>}
+            {trade.shipping_destination && <div><dt>{role === "seller" ? "発送先" : "お届け先"}</dt><dd>〒{trade.shipping_destination.postal_code} {trade.shipping_destination.address_line}</dd></div>}
           </dl>
-          <small className="trade-muted">送料の実費相当は模擬Re:Campusが立て替え、出品者の受取額から差し引く想定です。購入者の配送手数料は200円です。</small>
+          {role === "seller" && <small className="trade-muted">模擬送料は出品者の受取額から差し引かれます。</small>}
           {trade.shipping_status && (
             <ol className="ship-steps" aria-label="模擬配送の状態">
               {SHIPPING_STEPS.map((s, i) => {

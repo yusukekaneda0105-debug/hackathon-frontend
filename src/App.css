@@ -427,7 +427,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .ship-steps li{flex:1;padding:6px 4px;border-top:4px solid #e3e8e5;color:#8a948e;text-align:center}
 .ship-steps li.done{border-color:#8fbfa3;color:#405248}.ship-steps li.current{border-color:#28764f;color:#174b34;font-weight:700}
 .trades-page{max-width:900px;margin:auto}
-.request-status.trade-pending{color:#7a5a00;background:#fbf3d6}.request-status.trade-purchased{color:#fff;background:#28764f}
+.request-status.trade-pending,.request-status.trade-awaiting_shipping_receipt{color:#7a5a00;background:#fbf3d6}.request-status.trade-purchased{color:#fff;background:#28764f}
 .request-status.ship{color:#174b34;background:#e3efe7}
 .approve-methods{display:flex;flex-wrap:wrap;gap:6px 16px;margin:0;padding:8px 10px;border:1px solid #e3e8e5;border-radius:6px;font-size:13px}
 .approve-methods legend{padding:0 4px;color:#405248;font-size:12px}
