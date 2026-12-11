@@ -4,6 +4,7 @@ import { getSkill, requestSkill, type Skill } from "../../api/skills";
 import type { AuthStatus } from "../../hooks/useAuthUser";
 import { DELIVERY_LABELS, PRICE_TYPE_LABELS, skillPrice } from "../marketplace/display";
 import SkillPhoto from "./SkillPhoto";
+import type { FavoriteControl } from "../marketplace/ProductCard";
 
 type Props = {
   id: number;
@@ -14,11 +15,13 @@ type Props = {
   onOpenRequests: () => void;
   /** 自分の出品のときに編集フォームを開く */
   onEdit: (skill: Skill) => void;
+  /** 自分以外の出品で、お気に入り API が使えるときだけ返す */
+  favoriteFor: (skill: Skill) => FavoriteControl | undefined;
 };
 type Load = { state: "loading" } | { state: "ready"; skill: Skill } | { state: "error"; message: string };
 type Send = { step: "idle" } | { step: "sending" } | { step: "done" } | { step: "error"; message: string };
 
-export default function SkillDetail({ id, authStatus, currentUid, onBack, onRequireLogin, onOpenRequests, onEdit }: Props) {
+export default function SkillDetail({ id, authStatus, currentUid, onBack, onRequireLogin, onOpenRequests, onEdit, favoriteFor }: Props) {
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [message, setMessage] = useState("");
   const [send, setSend] = useState<Send>({ step: "idle" });
@@ -105,6 +108,12 @@ export default function SkillDetail({ id, authStatus, currentUid, onBack, onRequ
         </div>
         <aside className="skill-detail-side">
           <strong className="skill-side-price">{skillPrice(load.skill)}</strong>
+          {(() => {
+            const fav = favoriteFor(load.skill);
+            return fav && <button className={"favorite-inline" + (fav.on ? " on" : "")} onClick={fav.toggle} disabled={fav.busy} aria-pressed={fav.on}>
+              <span aria-hidden="true">{fav.on ? "♥" : "♡"}</span> {fav.on ? "お気に入り済み" : "お気に入り"}
+            </button>;
+          })()}
           {requestArea(load.skill)}
         </aside>
       </div>}

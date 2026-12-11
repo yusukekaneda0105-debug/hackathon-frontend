@@ -33,15 +33,22 @@ export function withdrawProduct(id: number) {
 }
 
 /**
- * お気に入り一覧。応答の形がまだ確定していないため、
- * 「商品の配列」「{ items: 商品[] }」「{ product: 商品 }[]」のどれでも商品の配列にそろえる。
+ * お気に入りのモノ（自分以外の出品だけ。登録日時の新しい順）。
+ * 一覧の各カードでハートの状態を出すため、最後のページまで続けて取得する。
  */
 export async function listFavorites(signal?: AbortSignal): Promise<Product[]> {
-  const data = await apiRequest<unknown>("/api/v1/me/favorites", { auth: true, signal });
-  const rows = Array.isArray(data) ? data : data && typeof data === "object" && Array.isArray((data as { items?: unknown }).items) ? (data as { items: unknown[] }).items : [];
-  return rows
-    .map((row) => (row && typeof row === "object" && "product" in row ? (row as { product: unknown }).product : row))
-    .filter((row): row is Product => !!row && typeof row === "object" && typeof (row as Product).id === "number" && typeof (row as Product).title === "string");
+  return fetchAllPages<Product>("/api/v1/me/favorites", signal);
+}
+
+/** limit=100 で、返った件数が100未満になるまで取得する（上限 1,000 件） */
+export async function fetchAllPages<T>(path: string, signal?: AbortSignal): Promise<T[]> {
+  const all: T[] = [];
+  for (let offset = 0; offset < 1000; offset += 100) {
+    const page = await apiRequest<T[]>(`${path}?limit=100&offset=${offset}`, { auth: true, signal });
+    all.push(...page);
+    if (page.length < 100) break;
+  }
+  return all;
 }
 export function addFavorite(id: number) {
   return apiRequest<unknown>("/api/v1/products/" + id + "/favorite", { method: "PUT", auth: true });

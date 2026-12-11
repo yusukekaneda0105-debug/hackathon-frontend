@@ -124,7 +124,7 @@ export type ApiContext =
   | "load" | "detail" | "similar" | "estimate" | "create" | "generate"
   | "update" | "favorite" | "skills" | "skill" | "skillCreate" | "request" | "requests" | "requestUpdate"
   | "skillUpdate" | "myProducts" | "mySkills" | "purchases" | "withdraw" | "skillWithdraw"
-  | "purchaseRequest" | "trades" | "tradeUpdate" | "shippingUpdate";
+  | "purchaseRequest" | "trades" | "trade" | "tradeUpdate" | "shippingUpdate" | "notifications";
 
 /** 404 のとき「対象が見つからない」と言える場面（それ以外の 404 は API 未実装・接続先違いの可能性） */
 const NOT_FOUND_TEXT: Partial<Record<ApiContext, string>> = {
@@ -139,6 +139,8 @@ const NOT_FOUND_TEXT: Partial<Record<ApiContext, string>> = {
   skillWithdraw: "このスキルはすでに取り下げられたか、見つかりません。",
   purchaseRequest: "この商品は見つかりませんでした。取り下げられた可能性があります。",
   tradeUpdate: "この取引は見つかりませんでした。",
+  trade: "この取引は見つかりませんでした。取引の当事者だけが開けます。",
+  favorite: "この出品は見つかりませんでした。取り下げられた可能性があります。",
   shippingUpdate: "この取引は見つかりませんでした。",
 };
 
@@ -153,6 +155,10 @@ const DETAIL_TEXT: Record<string, string> = {
   "You cannot request your own product": "自分が出品した商品には購入依頼できません。",
   "This action is not allowed for your role": "この取引でその操作をする権限がありません。",
   "Mock shipping provider unavailable": "模擬配送の見積もり・手配を現在利用できません。時間をおいて再度お試しください。",
+  "You cannot favorite your own listing": "自分の出品はお気に入りに登録できません。",
+  "Purchase is not awaiting campus receipt": "この取引は、受け取りの確認ができる状態ではありません（すでに完了しているか、配送の取引です）。一覧を読み込み直してください。",
+  "Choose either active_only or completed_only": "一覧の絞り込みの指定が正しくありません。",
+  "Notification not found": "このお知らせは見つかりませんでした。",
   "Direct purchase is disabled; create a purchase request": "即時購入は廃止されました。購入依頼から手続きしてください。",
 };
 
@@ -219,7 +225,7 @@ export function apiErrorMessage(error: unknown, context: ApiContext): string {
   if (status === 503) {
     if (context === "estimate") return "価格予測モデルを現在利用できません。";
     if (context === "generate") return "Geminiの設定または呼び出しに問題があります。Vertex AIの設定を確認してください。";
-    if (context === "create" || context === "update" || context === "favorite" || context === "skillCreate" || context === "request" || context === "requestUpdate" || context === "requests" || context === "skillUpdate" || context === "myProducts" || context === "mySkills" || context === "purchases" || context === "withdraw" || context === "skillWithdraw" || context === "purchaseRequest" || context === "trades" || context === "tradeUpdate" || context === "shippingUpdate") return "サーバー側の認証またはデータベースの設定に問題があり、処理できませんでした。";
+    if (context === "create" || context === "update" || context === "favorite" || context === "skillCreate" || context === "request" || context === "requestUpdate" || context === "requests" || context === "skillUpdate" || context === "myProducts" || context === "mySkills" || context === "purchases" || context === "withdraw" || context === "skillWithdraw" || context === "purchaseRequest" || context === "trades" || context === "trade" || context === "notifications" || context === "tradeUpdate" || context === "shippingUpdate") return "サーバー側の認証またはデータベースの設定に問題があり、処理できませんでした。";
     return "サーバー側のデータベース設定に問題があり、読み込めませんでした。";
   }
   if (status >= 500) return "サーバーでエラーが発生しました。時間をおいて再度お試しください。";

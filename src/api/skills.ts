@@ -2,6 +2,7 @@
 // パスはフロントエンド・バックエンドで合意した API 契約に合わせている。
 // フィールド名はバックエンドの docs/API_CONTRACT.md（スキル出品と依頼・スキル出品の編集・スキル画像）に合わせている。
 import { apiRequest } from "./client";
+import { fetchAllPages } from "./marketplace";
 
 export type DeliveryMode = "online" | "on_campus" | "both";
 export type PriceType = "fixed" | "hourly" | "quote";
@@ -53,6 +54,8 @@ export type SkillRequest = {
   updated_at: string;
   /** 一覧で表示するためにバックエンドが含めてくれる場合だけ使う */
   skill?: Pick<Skill, "id" | "title" | "price_type" | "price_yen"> | null;
+  /** 依頼した時点の条件（API契約: 依頼時のスナップショット） */
+  terms?: Pick<Skill, "title" | "price_type" | "price_yen" | "delivery_mode" | "duration_minutes"> | null;
 };
 
 export function listSkills(signal?: AbortSignal) {
@@ -81,4 +84,15 @@ export function listMySkillRequests(role: "buyer" | "seller", signal?: AbortSign
 /** 承諾・辞退・完了・取消。誰が何をできるかはバックエンドが判定する。 */
 export function updateSkillRequest(id: number, status: SkillRequestAction) {
   return apiRequest<SkillRequest>("/api/v1/skill-requests/" + id, { method: "PATCH", body: { status }, auth: true });
+}
+
+// ---- スキルのお気に入り（自分以外の出品だけ登録できる。自分の出品への登録は 403） ----
+export function listFavoriteSkills(signal?: AbortSignal) {
+  return fetchAllPages<Skill>("/api/v1/me/favorites/skills", signal);
+}
+export function addSkillFavorite(id: number) {
+  return apiRequest<null>("/api/v1/skills/" + id + "/favorite", { method: "PUT", auth: true });
+}
+export function removeSkillFavorite(id: number) {
+  return apiRequest<null>("/api/v1/skills/" + id + "/favorite", { method: "DELETE", auth: true });
 }

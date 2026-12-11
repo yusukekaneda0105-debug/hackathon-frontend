@@ -59,7 +59,6 @@ export default function TradeDetail({ trade, role }: { trade: Trade; role: Trade
             {trade.confirmed_shipping_yen !== null && <div><dt>模擬送料（確定）</dt><dd>¥{yen(trade.confirmed_shipping_yen)}</dd></div>}
             {trade.mock_tracking_number && <div><dt>模擬追跡番号</dt><dd className="mono">{trade.mock_tracking_number}</dd></div>}
             {trade.shipping_destination && <div><dt>配送先</dt><dd>〒{trade.shipping_destination.postal_code} {trade.shipping_destination.address_line}</dd></div>}
-            {trade.shipping_parcel && <div><dt>荷物</dt><dd>{yen(trade.shipping_parcel.weight_grams)} g・{trade.shipping_parcel.length_cm}×{trade.shipping_parcel.width_cm}×{trade.shipping_parcel.height_cm} cm</dd></div>}
           </dl>
           <small className="trade-muted">送料の実費相当は模擬Re:Campusが立て替え、出品者の受取額から差し引く想定です。購入者の配送手数料は200円です。</small>
           {trade.shipping_status && (

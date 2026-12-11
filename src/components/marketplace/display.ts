@@ -1,7 +1,8 @@
 // 商品の見た目（ラベル・アイコン・色）。API の値を画面用に変換する。
 import type { Condition, Product } from "../../api/marketplace";
 import type { DeliveryMode, PriceType, Skill, SkillRequestStatus } from "../../api/skills";
-import type { DeliveryMethod, MockShippingStatus, TradeStatus } from "../../api/trades";
+import type { DeliveryMethod, FulfillmentStatus, MockShippingStatus, Trade, TradeStatus } from "../../api/trades";
+import type { NotificationEvent, NotificationKind } from "../../api/notifications";
 
 /** 価格予測モデルの学習データと同じカテゴリ名（backend app/ml/reference_products.csv） */
 export const CATEGORIES = ["教科書・参考書", "電卓・文具", "PC周辺機器", "実験・製図用品"] as const;
@@ -114,3 +115,41 @@ export const SHIPPING_STATUS_LABELS: Record<MockShippingStatus, string> = {
   mock_in_transit: "模擬配送中",
   mock_delivered: "模擬配達完了",
 };
+
+export const FULFILLMENT_LABELS: Record<FulfillmentStatus, string> = {
+  awaiting_campus_meetup: "手渡し待ち",
+  awaiting_campus_box: "ボックス受け取り待ち",
+  awaiting_shipping: "模擬配送中",
+  completed: "取引完了",
+};
+
+/** 一覧・詳細のバッジ。購入確定後は受け取りの進み具合（API の fulfillment_status）を表示する */
+export function tradeBadge(t: Pick<Trade, "status" | "fulfillment_status">) {
+  if (t.status === "purchased" && t.fulfillment_status) return FULFILLMENT_LABELS[t.fulfillment_status] ?? t.fulfillment_status;
+  return TRADE_STATUS_LABELS[t.status] ?? t.status;
+}
+
+const NOTIFICATION_TEXT: Record<NotificationKind, Record<NotificationEvent, string>> = {
+  product: {
+    requested: "購入依頼が届きました",
+    accepted: "購入依頼が承認され、模擬購入が確定しました",
+    rejected: "購入依頼が拒否されました",
+    cancelled: "購入依頼が取り消されました",
+    mock_in_transit: "模擬配送が始まりました",
+    mock_delivered: "模擬配送が到着し、取引が完了しました",
+    completed: "購入者が受け取りを確認し、取引が完了しました",
+  },
+  skill: {
+    requested: "スキル依頼が届きました",
+    accepted: "スキル依頼が承諾されました",
+    rejected: "スキル依頼が辞退されました",
+    cancelled: "スキル依頼が取り消されました",
+    mock_in_transit: "スキル依頼の状態が変わりました",
+    mock_delivered: "スキル依頼の状態が変わりました",
+    completed: "スキル依頼が完了しました",
+  },
+};
+export function notificationText(kind: NotificationKind, event: NotificationEvent) {
+  return NOTIFICATION_TEXT[kind]?.[event] ?? "取引の状態が変わりました";
+}
+

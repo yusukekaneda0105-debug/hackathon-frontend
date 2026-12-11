@@ -10,9 +10,10 @@ export const DELIVERY_METHODS: DeliveryMethod[] = ["campus_meetup", "campus_box"
 export type TradeStatus = "pending" | "purchased" | "rejected" | "cancelled";
 export type SettlementStatus = "estimated" | "mock_settled" | "none";
 export type MockShippingStatus = "mock_label_created" | "mock_in_transit" | "mock_delivered";
+/** 購入確定後の受け取りの進み具合（API契約「承認・取消・模擬配送」の表） */
+export type FulfillmentStatus = "awaiting_campus_meetup" | "awaiting_campus_box" | "awaiting_shipping" | "completed";
 
 export type ShippingDestination = { postal_code: string; address_line: string };
-export type ShippingParcel = { weight_grams: number; length_cm: number; width_cm: number; height_cm: number };
 
 /** 受け取り方法ごとの金額内訳（見込額・模擬精算額で同じ形） */
 export type Fees = {
@@ -43,19 +44,20 @@ export type Trade = {
   /** 承認後の模擬精算額 */
   settlement: Fees | null;
   shipping_destination: ShippingDestination | null;
-  shipping_parcel: ShippingParcel | null;
   quoted_shipping_yen: number | null;
   confirmed_shipping_yen: number | null;
   mock_tracking_number: string | null;
   shipping_status: MockShippingStatus | null;
+  fulfillment_status: FulfillmentStatus | null;
+  completed_at: string | null;
   created_at: string;
   updated_at: string;
 };
 
 export type PurchaseRequestCreate = {
   requested_methods: DeliveryMethod[];
+  /** 通常配送を希望するときだけ送る。荷物の寸法・重量や送料は送らない（送ると 422） */
   shipping_destination?: ShippingDestination;
-  shipping_parcel?: ShippingParcel;
 };
 
 export type TradeRole = "buyer" | "seller";
@@ -65,10 +67,20 @@ export function createPurchaseRequest(productId: number, body: PurchaseRequestCr
   return apiRequest<Trade>("/api/v1/products/" + productId + "/purchase-requests", { method: "POST", body, auth: true });
 }
 
-/** 取引中（返答待ちと、模擬配送が終わっていない購入確定）だけを新しい順に取得する */
-export function listActiveTrades(role: TradeRole, offset: number, signal?: AbortSignal) {
-  const q = new URLSearchParams({ role, active_only: "true", limit: String(TRADE_PAGE_SIZE), offset: String(offset) });
-  return apiRequest<Trade[]>("/api/v1/me/purchase-requests?" + q, { auth: true, signal, timeoutMs: 30000 });
+/** 一覧の絞り込み。active は取引中（返答待ち・受け取り待ち）、completed は受け取り完了の履歴 */
+export type TradeFilter = "active" | "completed";
+
+function pageQuery(role: TradeRole, filter: TradeFilter, offset: number) {
+  return new URLSearchParams({ role, [filter === "active" ? "active_only" : "completed_only"]: "true", limit: String(TRADE_PAGE_SIZE), offset: String(offset) });
+}
+
+export function listTrades(role: TradeRole, filter: TradeFilter, offset: number, signal?: AbortSignal) {
+  return apiRequest<Trade[]>("/api/v1/me/purchase-requests?" + pageQuery(role, filter, offset), { auth: true, signal, timeoutMs: 30000 });
+}
+
+/** 当事者だけが取得できる取引の詳細（拒否・取消・完了後も取得できる） */
+export function getTrade(id: number, signal?: AbortSignal) {
+  return apiRequest<Trade>("/api/v1/purchase-requests/" + id, { auth: true, signal });
 }
 
 /** 出品者の承認（希望された方法から1つ選ぶ）・拒否、購入者の取消。権限の最終判断はバックエンド。 */
@@ -82,8 +94,17 @@ export function advanceMockShipping(id: number, status: "mock_in_transit" | "moc
   return apiRequest<Trade>("/api/v1/purchase-requests/" + id + "/shipping", { method: "PATCH", body: { status }, auth: true });
 }
 
-/** 取引中のスキル依頼（返答待ち・承諾済み）。モノの一覧とは別にページ分割する。 */
-export function listActiveSkillRequests(role: TradeRole, offset: number, signal?: AbortSignal) {
-  const q = new URLSearchParams({ role, active_only: "true", limit: String(TRADE_PAGE_SIZE), offset: String(offset) });
-  return apiRequest<SkillRequest[]>("/api/v1/me/skill-requests?" + q, { auth: true, signal, timeoutMs: 30000 });
+/** 購入者が手渡し・ボックスの模擬受け取りを確認して取引を完了する（本文なし） */
+export function completeTrade(id: number) {
+  return apiRequest<Trade>("/api/v1/purchase-requests/" + id + "/complete", { method: "PATCH", auth: true });
+}
+
+/** スキル依頼の一覧。active は返答待ち・承諾済み、completed は完了のみ。モノの一覧とは別にページ分割する。 */
+export function listSkillRequests(role: TradeRole, filter: TradeFilter, offset: number, signal?: AbortSignal) {
+  return apiRequest<SkillRequest[]>("/api/v1/me/skill-requests?" + pageQuery(role, filter, offset), { auth: true, signal, timeoutMs: 30000 });
+}
+
+/** 当事者だけが取得できるスキル依頼の詳細 */
+export function getSkillRequest(id: number, signal?: AbortSignal) {
+  return apiRequest<SkillRequest>("/api/v1/skill-requests/" + id, { auth: true, signal });
 }

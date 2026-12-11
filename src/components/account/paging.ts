@@ -6,7 +6,7 @@ import { apiErrorMessage, isAbortError, type ApiContext } from "../../api/client
 // ---- ページ分割の読み込み（limit・offset。返った件数が limit 未満なら末尾） ----
 type Paged<T> = { items: T[]; loading: boolean; error: string | null; done: boolean };
 
-export function usePaged<T>(fetchPage: (offset: number, signal: AbortSignal) => Promise<T[]>, context: ApiContext, reloadKey: number, pageSize = HISTORY_PAGE_SIZE) {
+export function usePaged<T>(fetchPage: (offset: number, signal: AbortSignal) => Promise<T[]>, context: ApiContext, reloadKey: unknown, pageSize = HISTORY_PAGE_SIZE) {
   const [state, setState] = useState<Paged<T>>({ items: [], loading: true, error: null, done: false });
   const controller = useRef<AbortController | null>(null);
 

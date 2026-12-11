@@ -12,17 +12,20 @@ import SkillDetail from "./components/skills/SkillDetail";
 import SkillForm from "./components/skills/SkillForm";
 import SkillList from "./components/skills/SkillList";
 import PurchaseRequestPage from "./components/trades/PurchaseRequestPage";
-import TradesPage from "./components/trades/TradesPage";
+import TradesPage, { type TradeKind, type TradeSide } from "./components/trades/TradesPage";
+import { GoodsTradePage, SkillTradePage } from "./components/trades/TradeDetailPage";
+import SkillCard from "./components/skills/SkillCard";
+import { useNotifications } from "./hooks/useNotifications";
 import { useAuthUser } from "./hooks/useAuthUser";
 import { authErrorMessage, missingFirebaseEnv, signOutCurrentUser } from "./firebase/emailAuth";
 import { apiErrorMessage, isAbortError } from "./api/client";
-import { getSkill, withdrawSkill, type Skill } from "./api/skills";
+import { addSkillFavorite, getSkill, listFavoriteSkills, removeSkillFavorite, withdrawSkill, type Skill } from "./api/skills";
 import { addFavorite, getProduct, listFavorites, listProducts, removeFavorite, withdrawProduct, type Product } from "./api/marketplace";
 
 // ---- 画面の切り替え（URL の # 以降で表す。再読み込みしても同じ画面に戻れる） ----
 type Route =
-  | { name: "home" } | { name: "sell" } | { name: "mine"; tab?: "skills" } | { name: "favorites" } | { name: "edit"; id: number }
-  | { name: "account" } | { name: "purchases" } | { name: "trades" } | { name: "buy"; id: number }
+  | { name: "home" } | { name: "sell" } | { name: "mine"; tab?: "skills" } | { name: "favorites"; tab?: "skills" } | { name: "edit"; id: number }
+  | { name: "account" } | { name: "purchases" } | { name: "trades"; side: TradeSide; kind: TradeKind } | { name: "trade"; kind: TradeKind; id: number } | { name: "buy"; id: number }
   | { name: "skills" } | { name: "skillNew" } | { name: "skill"; id: number } | { name: "skillEdit"; id: number };
 
 function parseRoute(hash: string): Route {
@@ -32,13 +35,18 @@ function parseRoute(hash: string): Route {
   if (path === "mine") return { name: "mine" };
   if (path === "mine/skills") return { name: "mine", tab: "skills" };
   if (path === "favorites") return { name: "favorites" };
+  if (path === "favorites/skills") return { name: "favorites", tab: "skills" };
   if (path === "account") return { name: "account" };
   if (path === "purchases") return { name: "purchases" };
   const skillEditId = path.match(/^skills\/(\d+)\/edit$/); if (skillEditId) return { name: "skillEdit", id: Number(skillEditId[1]) };
   if (path === "skills") return { name: "skills" };
   if (path === "skills/new") return { name: "skillNew" };
   // 旧「スキル依頼」画面（#requests）は「取引中」に統合した
-  if (path === "trades" || path === "requests") return { name: "trades" };
+  if (path === "trades" || path === "requests") return { name: "trades", side: "sent", kind: "goods" };
+  const tradesTab = path.match(/^trades\/(sent|received)\/(goods|skills)$/);
+  if (tradesTab) return { name: "trades", side: tradesTab[1] as TradeSide, kind: tradesTab[2] as TradeKind };
+  const tradeId = path.match(/^trades\/(goods|skills)\/(\d+)$/);
+  if (tradeId) return { name: "trade", kind: tradeId[1] as TradeKind, id: Number(tradeId[2]) };
   const buyId = path.match(/^products\/(\d+)\/request$/); if (buyId) return { name: "buy", id: Number(buyId[1]) };
   const editId = id("edit"); if (editId) return { name: "edit", id: editId };
   const skillId = id("skills"); if (skillId) return { name: "skill", id: skillId };
@@ -53,14 +61,17 @@ function routeHash(route: Route) {
     case "skillNew": return "#skills/new";
     case "skillEdit": return "#skills/" + route.id + "/edit";
     case "buy": return "#products/" + route.id + "/request";
+    case "favorites": return route.tab === "skills" ? "#favorites/skills" : "#favorites";
+    case "trades": return `#trades/${route.side}/${route.kind}`;
+    case "trade": return `#trades/${route.kind}/${route.id}`;
     default: return "#" + route.name;
   }
 }
 const SKILL_ROUTES: Route["name"][] = ["skills", "skillNew", "skill", "skillEdit"];
-const LOGIN_ROUTES: Route["name"][] = ["sell", "mine", "favorites", "edit", "account", "purchases", "trades", "buy", "skillNew", "skillEdit"];
+const LOGIN_ROUTES: Route["name"][] = ["sell", "mine", "favorites", "edit", "account", "purchases", "trades", "trade", "buy", "skillNew", "skillEdit"];
 
 type ProductsState = { state: "loading" } | { state: "ready"; items: Product[] } | { state: "error"; message: string };
-type FavoritesState = { state: "off" } | { state: "loading" } | { state: "ready"; items: Product[] } | { state: "error"; message: string };
+type FavoritesState<T = Product> = { state: "off" } | { state: "loading" } | { state: "ready"; items: T[] } | { state: "error"; message: string };
 
 export default function App() {
   const { user, status } = useAuthUser();
@@ -80,6 +91,10 @@ export default function App() {
   const [favorites, setFavorites] = useState<FavoritesState>({ state: "off" });
   const [favoriteBusy, setFavoriteBusy] = useState<number[]>([]);
   const [favoritesKey, setFavoritesKey] = useState(0);
+  const [skillFavorites, setSkillFavorites] = useState<FavoritesState<Skill>>({ state: "off" });
+  const [skillFavoriteBusy, setSkillFavoriteBusy] = useState<number[]>([]);
+  // 取引通知（画面の切り替え・操作のあとにも取り直す）
+  const notes = useNotifications(status === "signedIn", `${uid}|${routeHash(route)}|${reloadKey}`);
 
   const inSkills = SKILL_ROUTES.includes(route.name);
   const reload = useCallback(() => setReloadKey((k) => k + 1), []);
@@ -102,6 +117,17 @@ export default function App() {
     listFavorites(c.signal)
       .then((items) => setFavorites({ state: "ready", items }))
       .catch((e) => { if (!isAbortError(e)) setFavorites({ state: "error", message: apiErrorMessage(e, "favorite") }); });
+    return () => c.abort();
+  }, [status, uid, favoritesKey]);
+
+  // お気に入りのスキル（ログイン中だけ）
+  useEffect(() => {
+    if (status !== "signedIn") { setSkillFavorites({ state: "off" }); return; }
+    const c = new AbortController();
+    setSkillFavorites({ state: "loading" });
+    listFavoriteSkills(c.signal)
+      .then((items) => setSkillFavorites({ state: "ready", items }))
+      .catch((e) => { if (!isAbortError(e)) setSkillFavorites({ state: "error", message: apiErrorMessage(e, "favorite") }); });
     return () => c.abort();
   }, [status, uid, favoritesKey]);
 
@@ -223,6 +249,36 @@ export default function App() {
     };
   }
 
+  async function toggleSkillFavorite(sk: Skill) {
+    if (skillFavorites.state === "error") {
+      setNotice({ kind: "error", text: "お気に入りを読み込めていないため操作できません。" + skillFavorites.message });
+      setFavoritesKey((k) => k + 1);
+      return;
+    }
+    if (skillFavorites.state !== "ready") return;
+    const on = skillFavorites.items.some((f) => f.id === sk.id);
+    setSkillFavoriteBusy((b) => [...b, sk.id]);
+    try {
+      if (on) await removeSkillFavorite(sk.id); else await addSkillFavorite(sk.id);
+      // サーバーが成功を返したときだけ表示を切り替える
+      setSkillFavorites((s) => s.state !== "ready" ? s : { state: "ready", items: on ? s.items.filter((f) => f.id !== sk.id) : [sk, ...s.items] });
+    } catch (e) {
+      setNotice({ kind: "error", text: apiErrorMessage(e, "favorite") });
+    } finally {
+      setSkillFavoriteBusy((b) => b.filter((id) => id !== sk.id));
+    }
+  }
+  function skillFavoriteFor(sk: Skill): FavoriteControl | undefined {
+    // 自分の出品にはお気に入りボタンを出さない
+    if (uid !== null && sk.seller_uid === uid) return undefined;
+    if (status !== "signedIn" || (skillFavorites.state !== "ready" && skillFavorites.state !== "error")) return undefined;
+    return {
+      on: skillFavorites.state === "ready" && skillFavorites.items.some((f) => f.id === sk.id),
+      busy: skillFavoriteBusy.includes(sk.id),
+      toggle: () => toggleSkillFavorite(sk),
+    };
+  }
+
   const visible = useMemo(() => {
     if (products.state !== "ready") return [];
     const q = query.trim().toLocaleLowerCase("ja-JP");
@@ -275,28 +331,45 @@ export default function App() {
       case "purchases":
         return <MyPurchasesPage reloadKey={reloadKey} onOpenProduct={openProductById} />;
       case "account":
-        return <MyPage email={user?.email ?? null} onMine={() => navigate({ name: "mine" })} onPurchases={() => navigate({ name: "purchases" })} onTrades={() => navigate({ name: "trades" })} />;
+        return <MyPage email={user?.email ?? null} onMine={() => navigate({ name: "mine" })} onPurchases={() => navigate({ name: "purchases" })} onTrades={() => navigate({ name: "trades", side: "sent", kind: "goods" })} />;
       case "trades":
-        return <TradesPage reloadKey={reloadKey} onOpenProduct={openProductById} onOpenSkill={(id) => navigate({ name: "skill", id })} onProductChanged={reload} />;
+        return <TradesPage side={route.side} kind={route.kind} reloadKey={reloadKey} notes={notes}
+          onNavigate={(side, kind) => navigate({ name: "trades", side, kind })} onOpenTrade={(kind, id) => navigate({ name: "trade", kind, id })} />;
+      case "trade": {
+        const back = (kind: TradeKind) => (role: "buyer" | "seller" | null) => navigate({ name: "trades", side: role === "seller" ? "received" : "sent", kind });
+        return route.kind === "goods"
+          ? <GoodsTradePage key={route.id} id={route.id} uid={uid} notes={notes} onBack={back("goods")} onOpenProduct={openProductById} onChanged={reload} />
+          : <SkillTradePage key={route.id} id={route.id} uid={uid} notes={notes} onBack={back("skills")} onOpenSkill={(id) => navigate({ name: "skill", id })} />;
+      }
       case "buy":
         return <PurchaseRequestPage key={route.id} productId={route.id} uid={uid} onBack={() => navigate({ name: "home" })}
-          onOpenTrades={() => navigate({ name: "trades" })} onChanged={reload} />;
-      case "favorites":
+          onOpenTrades={() => navigate({ name: "trades", side: "sent", kind: "goods" })} onChanged={reload} />;
+      case "favorites": {
+        const tab = route.tab === "skills" ? "skills" : "goods";
+        const st = tab === "goods" ? favorites : skillFavorites;
         return <>
-          <div className="catalog-heading"><h1>お気に入り</h1>{favorites.state === "ready" && <span className="catalog-count">{favorites.items.length}件</span>}</div>
-          {favorites.state === "loading" && <div className="list-status" role="status">お気に入りを読み込んでいます…</div>}
-          {favorites.state === "error" && <div className="list-status error" role="alert">
-            <strong>お気に入りを読み込めませんでした</strong><span>{favorites.message}</span>
+          <div className="catalog-heading"><h1>お気に入り</h1>{st.state === "ready" && <span className="catalog-count">{st.items.length}件</span>}</div>
+          <div className="section-tabs history-tabs" role="tablist" aria-label="モノとスキル">
+            <button role="tab" aria-selected={tab === "goods"} className={tab === "goods" ? "selected" : ""} onClick={() => navigate({ name: "favorites" })}>モノ</button>
+            <button role="tab" aria-selected={tab === "skills"} className={tab === "skills" ? "selected" : ""} onClick={() => navigate({ name: "favorites", tab: "skills" })}>スキル</button>
+          </div>
+          {st.state === "loading" && <div className="list-status" role="status">お気に入りを読み込んでいます…</div>}
+          {st.state === "error" && <div className="list-status error" role="alert">
+            <strong>お気に入りを読み込めませんでした</strong><span>{st.message}</span>
             <button className="header-link" onClick={() => setFavoritesKey((k) => k + 1)}>再読み込み</button>
           </div>}
-          {favorites.state === "ready" && favorites.items.length === 0 && <div className="empty-state">お気に入りの商品はまだありません。商品の ♡ を押すと追加できます。</div>}
-          {favorites.state === "ready" && favorites.items.length > 0 && productGrid(favorites.items)}
+          {st.state === "ready" && st.items.length === 0 && <div className="empty-state">{tab === "goods" ? "お気に入りの商品はまだありません。" : "お気に入りのスキルはまだありません。"}自分以外の出品の ♡ を押すと追加できます。</div>}
+          {tab === "goods" && favorites.state === "ready" && favorites.items.length > 0 && productGrid(favorites.items)}
+          {tab === "skills" && skillFavorites.state === "ready" && skillFavorites.items.length > 0 && <div className="skill-grid">
+            {skillFavorites.items.map((sk) => <SkillCard key={sk.id} skill={sk} own={false} signedIn onOpen={() => navigate({ name: "skill", id: sk.id })} favorite={skillFavoriteFor(sk)} />)}
+          </div>}
         </>;
+      }
       case "skills":
-        return <SkillList category={skillCategory} query={query} currentUid={uid} signedIn={status === "signedIn"} onOpen={(id) => navigate({ name: "skill", id })} />;
+        return <SkillList category={skillCategory} query={query} currentUid={uid} signedIn={status === "signedIn"} onOpen={(id) => navigate({ name: "skill", id })} favoriteFor={skillFavoriteFor} />;
       case "skill":
         return <SkillDetail id={route.id} authStatus={status} currentUid={uid} onBack={() => navigate({ name: "skills" })}
-          onRequireLogin={() => openAuth("login")} onOpenRequests={() => navigate({ name: "trades" })}
+          onRequireLogin={() => openAuth("login")} onOpenRequests={() => navigate({ name: "trades", side: "sent", kind: "skills" })} favoriteFor={skillFavoriteFor}
           onEdit={(s) => { setSkillEditReturn(null); navigate({ name: "skillEdit", id: s.id }); }} />;
       case "skillEdit": {
         const back = skillEditReturn ?? { name: "skill" as const, id: route.id };
@@ -352,14 +425,15 @@ export default function App() {
               {status === "signedIn" && user && (
                 <MenuButton
                   buttonClassName="account-button"
-                  buttonLabel={"アカウントメニュー：" + (user.email ?? "ログイン中")}
+                  buttonLabel={"アカウントメニュー：" + (user.email ?? "ログイン中") + (notes.count > 0 ? `（取引の未読 ${notes.count}件）` : "")}
+                  badge={notes.count}
                   menuLabel="アカウント"
                   disabled={signingOut}
                   items={[
                     { label: "マイページ", onSelect: () => navigate({ name: "account" }) },
                     { label: "出品した商品", onSelect: () => navigate({ name: "mine" }) },
                     { label: "購入した商品", onSelect: () => navigate({ name: "purchases" }) },
-                    { label: "取引中", onSelect: () => navigate({ name: "trades" }) },
+                    { label: "取引中", badge: notes.count, onSelect: () => navigate({ name: "trades", side: "sent", kind: "goods" }) },
                     { label: "ログアウト", onSelect: signOut },
                   ]}
                 >
@@ -398,7 +472,7 @@ export default function App() {
       </footer>
       {selected && <ProductDetailModal initial={selected} authStatus={status} currentUid={uid} onClose={() => setSelected(null)}
         onRequireLogin={() => openAuth("login")} onOpenProduct={setSelected} onRequestPurchase={(p) => openLoggedIn({ name: "buy", id: p.id })}
-        favorite={favoriteFor(selected)} onEdit={(p) => navigate({ name: "edit", id: p.id })} onWithdraw={withdrawListing} />}
+        favorite={favoriteFor(selected)} favoriteFor={favoriteFor} onEdit={(p) => navigate({ name: "edit", id: p.id })} onWithdraw={withdrawListing} />}
       {authMode && <AuthDialog initialMode={authMode} onClose={() => setAuthMode(null)} onSuccess={(m) => { setAuthMode(null); setNotice({ kind: "success", text: m }); }} />}
     </div>
   );

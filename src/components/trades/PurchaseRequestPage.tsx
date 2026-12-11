@@ -18,19 +18,12 @@ type Props = {
 
 type Load = { state: "loading" } | { state: "ready"; product: Product } | { state: "error"; message: string };
 
-/** 数字入力（全角数字も半角に直す）。整数でなければ null */
-function toInt(raw: string) {
-  const v = normalizePrice(raw);
-  return /^\d+$/.test(v) ? Number(v) : null;
-}
-
 export default function PurchaseRequestPage({ productId, uid, onBack, onOpenTrades, onChanged }: Props) {
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [reloadKey, setReloadKey] = useState(0);
   const [methods, setMethods] = useState<DeliveryMethod[]>([]);
   const [postal, setPostal] = useState("");
   const [address, setAddress] = useState("");
-  const [parcel, setParcel] = useState({ weight: "", length: "", width: "", height: "" });
   const [error, setError] = useState<string | null>(null);
   // サーバーが拒否したとき（売り切れ・依頼中など）だけ、商品の読み直しを案内する
   const [serverRejected, setServerRejected] = useState(false);
@@ -70,10 +63,7 @@ export default function PurchaseRequestPage({ productId, uid, onBack, onOpenTrad
     if (!/^\d{7}$/.test(postal_code)) return "郵便番号はハイフンなしの7桁で入力してください。";
     const address_line = address.trim();
     if (address_line.length < 1 || address_line.length > 240) return "住所を1〜240文字で入力してください。";
-    const w = toInt(parcel.weight), l = toInt(parcel.length), wd = toInt(parcel.width), h = toInt(parcel.height);
-    if (w === null || w < 1 || w > 30000) return "荷物の重さは1〜30,000 gの整数で入力してください。";
-    if ([l, wd, h].some((v) => v === null || v < 1 || v > 200)) return "荷物の縦・横・高さは1〜200 cmの整数で入力してください。";
-    return { ...body, shipping_destination: { postal_code, address_line }, shipping_parcel: { weight_grams: w, length_cm: l!, width_cm: wd!, height_cm: h! } };
+    return { ...body, shipping_destination: { postal_code, address_line } };
   }
 
   async function submit(e: FormEvent) {
@@ -154,7 +144,7 @@ export default function PurchaseRequestPage({ productId, uid, onBack, onOpenTrad
 
           {wantsShipping && (
             <fieldset className="checkout-card shipping-fields" disabled={!!blocked || sending}>
-              <legend className="form-label">配送先と荷物（通常配送を希望する場合のみ）</legend>
+              <legend className="form-label">配送先（通常配送を希望する場合のみ）</legend>
               <p className="trade-muted">デモのため、実在の住所は入力しないでください。配送は模擬で、配送業者へ送信されません。</p>
               <div className="form-row">
                 <label className="listing-field"><span className="form-label">郵便番号</span>
@@ -163,13 +153,6 @@ export default function PurchaseRequestPage({ productId, uid, onBack, onOpenTrad
                 <label className="listing-field"><span className="form-label">住所</span>
                   <input value={address} onChange={(e) => setAddress(e.target.value)} maxLength={240} placeholder="例：架空の配送先" autoComplete="off" />
                 </label>
-              </div>
-              <span className="form-label">荷物の目安 <small>模擬送料の見積に使います</small></span>
-              <div className="parcel-grid">
-                <label className="listing-field"><span>重さ（g）</span><input value={parcel.weight} onChange={(e) => setParcel({ ...parcel, weight: e.target.value })} inputMode="numeric" placeholder="例：1000" /></label>
-                <label className="listing-field"><span>縦（cm）</span><input value={parcel.length} onChange={(e) => setParcel({ ...parcel, length: e.target.value })} inputMode="numeric" placeholder="例：20" /></label>
-                <label className="listing-field"><span>横（cm）</span><input value={parcel.width} onChange={(e) => setParcel({ ...parcel, width: e.target.value })} inputMode="numeric" placeholder="例：10" /></label>
-                <label className="listing-field"><span>高さ（cm）</span><input value={parcel.height} onChange={(e) => setParcel({ ...parcel, height: e.target.value })} inputMode="numeric" placeholder="例：10" /></label>
               </div>
             </fieldset>
           )}
@@ -191,7 +174,7 @@ export default function PurchaseRequestPage({ productId, uid, onBack, onOpenTrad
             <li>依頼を送信しても、まだ購入は確定しません。出品者が承認すると確定します。</li>
             {methods.length > 1 && <li>支払い見込みは方法ごとの金額です。出品者が承認時に選んだ方法の金額になります。</li>}
             <li>販売手数料10%は出品者が負担します。</li>
-            {wantsShipping && <li>配送業者の模擬送料は送信時に見積もり、出品者の受取額から差し引きます。購入者の負担は配送手数料200円だけです。</li>}
+            {wantsShipping && <li>配送業者の模擬送料は、送信時に模擬配送APIが見積もり、出品者の受取額から差し引きます。購入者の負担は配送手数料200円だけです。</li>}
             <li>{SIMULATION_NOTE}</li>
           </ul>
           {blocked && <p className="form-error" role="alert">{blocked}</p>}

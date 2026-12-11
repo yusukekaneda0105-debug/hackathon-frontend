@@ -17,6 +17,8 @@ type Props = {
   onRequestPurchase: (product: Product) => void;
   /** ログイン中でお気に入り API が使えるときだけ渡す */
   favorite?: FavoriteControl;
+  /** 似ている商品のハートボタン（自分以外の出品だけ返す） */
+  favoriteFor?: (product: Product) => FavoriteControl | undefined;
   /** 自分の出品を編集する画面へ */
   onEdit?: (product: Product) => void;
   /** 自分の出品を取り下げる */
@@ -43,7 +45,7 @@ function comparison(target: Product, item: Product): string[] {
   return notes;
 }
 
-export default function ProductDetailModal({ initial, authStatus, currentUid, onClose, onRequireLogin, onOpenProduct, onRequestPurchase, favorite, onEdit, onWithdraw }: Props) {
+export default function ProductDetailModal({ initial, authStatus, currentUid, onClose, onRequireLogin, onOpenProduct, onRequestPurchase, favorite, favoriteFor, onEdit, onWithdraw }: Props) {
   const [product, setProduct] = useState<Product>(initial);
   const [detail, setDetail] = useState<Load<Product>>({ state: "loading" });
   const [similar, setSimilar] = useState<Load<SimilarProducts>>({ state: "loading" });
@@ -150,7 +152,8 @@ export default function ProductDetailModal({ initial, authStatus, currentUid, on
             <div className="similar-list">
               {similar.data.items.map((item) => {
                 return (
-                  <button key={item.id} className="similar-card" onClick={() => onOpenProduct(item)}>
+                  <div key={item.id} className="similar-item">
+                  <button className="similar-card" onClick={() => onOpenProduct(item)}>
                     {item.image_url
                       ? <img className="similar-art" src={item.image_url} alt="" loading="lazy" />
                       : <span className="similar-art photo-empty">写真なし</span>}
@@ -162,6 +165,12 @@ export default function ProductDetailModal({ initial, authStatus, currentUid, on
                       </span>
                     </span>
                   </button>
+                    {(() => {
+                      const fav = favoriteFor?.(item);
+                      return fav && <button className={"favorite-button" + (fav.on ? " on" : "")} onClick={fav.toggle} disabled={fav.busy} aria-pressed={fav.on}
+                        aria-label={(fav.on ? "お気に入りから外す：" : "お気に入りに追加：") + item.title}><span aria-hidden="true">{fav.on ? "♥" : "♡"}</span></button>;
+                    })()}
+                  </div>
                 );
               })}
             </div>
