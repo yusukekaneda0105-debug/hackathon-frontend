@@ -378,7 +378,7 @@ export default function App() {
       </footer>
       {selected && <ProductDetailModal initial={selected} authStatus={status} currentUid={uid} onClose={() => setSelected(null)}
         onRequireLogin={() => openAuth("login")} onOpenProduct={setSelected} onProductChanged={reload}
-        favorite={favoriteFor(selected)} onEdit={(p) => navigate({ name: "edit", id: p.id })} />}
+        favorite={favoriteFor(selected)} onEdit={(p) => navigate({ name: "edit", id: p.id })} onWithdraw={withdrawListing} />}
       {authMode && <AuthDialog initialMode={authMode} onClose={() => setAuthMode(null)} onSuccess={(m) => { setAuthMode(null); setNotice({ kind: "success", text: m }); }} />}
     </div>
   );
