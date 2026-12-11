@@ -379,3 +379,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .history-action:disabled{border-color:#c9d0cc;color:#8a948e;background:#f4f6f5;cursor:not-allowed}
 .history-thumb.skill-photo{display:grid}
 @media(max-width:720px){.history-row{flex-wrap:wrap;gap:0 12px}.history-open{flex:1 1 220px}.history-action,.history-action-group{margin:0 0 12px auto}.history-action-note{max-width:none}}
+
+/* 取り下げ操作は誤認しないよう赤で表示する */
+.history-action-danger,.modal-danger{border-color:#b42318;color:#b42318;background:#fff}
+.history-action-danger:hover,.modal-danger:hover{background:#fef3f2}
+.own-withdraw{margin-top:8px}
