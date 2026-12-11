@@ -18,6 +18,8 @@ type Props = {
   favorite?: FavoriteControl;
   /** 自分の出品を編集する画面へ */
   onEdit?: (product: Product) => void;
+  /** 自分の出品を取り下げる */
+  onWithdraw?: (product: Product) => void;
 };
 
 type Load<T> = { state: "loading" } | { state: "ready"; data: T } | { state: "error"; message: string };
@@ -46,7 +48,7 @@ function comparison(target: Product, item: Product): string[] {
   return notes;
 }
 
-export default function ProductDetailModal({ initial, authStatus, currentUid, onClose, onRequireLogin, onOpenProduct, onProductChanged, favorite, onEdit }: Props) {
+export default function ProductDetailModal({ initial, authStatus, currentUid, onClose, onRequireLogin, onOpenProduct, onProductChanged, favorite, onEdit, onWithdraw }: Props) {
   const [product, setProduct] = useState<Product>(initial);
   const [detail, setDetail] = useState<Load<Product>>({ state: "loading" });
   const [similar, setSimilar] = useState<Load<SimilarProducts>>({ state: "loading" });
@@ -130,6 +132,7 @@ export default function ProductDetailModal({ initial, authStatus, currentUid, on
     if (isOwn) return <>
       <button className="modal-primary" disabled>あなたの出品です</button>
       {onEdit && <button className="modal-secondary own-edit" onClick={() => onEdit(product)}>この商品を編集する</button>}
+      {onWithdraw && <button className="modal-secondary modal-danger own-withdraw" onClick={() => onWithdraw(product)}>取り下げる</button>}
     </>;
     if (purchase.step === "confirm" || purchase.step === "sending" || purchase.step === "error") {
       return (
