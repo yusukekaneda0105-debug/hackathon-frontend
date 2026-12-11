@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { ApiError, apiErrorMessage, isAbortError } from "../../api/client";
-import { getProduct, getSimilarProducts, purchaseProduct, type Product, type Purchase, type SimilarProducts } from "../../api/marketplace";
+import { apiErrorMessage, isAbortError } from "../../api/client";
+import { getProduct, getSimilarProducts, type Product, type SimilarProducts } from "../../api/marketplace";
+import { DELIVERY_METHODS } from "../../api/trades";
 import type { AuthStatus } from "../../hooks/useAuthUser";
-import { CONDITION_LABELS, yen } from "./display";
+import { CONDITION_LABELS, DELIVERY_METHOD_LABELS, METHOD_FEES, yen } from "./display";
 import type { FavoriteControl } from "./ProductCard";
 
 type Props = {
@@ -12,10 +13,12 @@ type Props = {
   onClose: () => void;
   onRequireLogin: () => void;
   onOpenProduct: (product: Product) => void;
-  /** 購入成功・売り切れ判明など、一覧を更新すべきとき */
-  onProductChanged: () => void;
+  /** 購入依頼の確認画面へ */
+  onRequestPurchase: (product: Product) => void;
   /** ログイン中でお気に入り API が使えるときだけ渡す */
   favorite?: FavoriteControl;
+  /** 似ている商品のハートボタン（自分以外の出品だけ返す） */
+  favoriteFor?: (product: Product) => FavoriteControl | undefined;
   /** 自分の出品を編集する画面へ */
   onEdit?: (product: Product) => void;
   /** 自分の出品を取り下げる */
@@ -23,12 +26,6 @@ type Props = {
 };
 
 type Load<T> = { state: "loading" } | { state: "ready"; data: T } | { state: "error"; message: string };
-type PurchaseStep =
-  | { step: "idle" }
-  | { step: "confirm" }
-  | { step: "sending" }
-  | { step: "done"; purchase: Purchase }
-  | { step: "error"; message: string };
 
 /** API の method ごとの説明（API_CONTRACT.md の定義に沿う） */
 const METHOD_EXPLANATIONS: Record<SimilarProducts["method"], string> = {
@@ -48,12 +45,11 @@ function comparison(target: Product, item: Product): string[] {
   return notes;
 }
 
-export default function ProductDetailModal({ initial, authStatus, currentUid, onClose, onRequireLogin, onOpenProduct, onProductChanged, favorite, onEdit, onWithdraw }: Props) {
+export default function ProductDetailModal({ initial, authStatus, currentUid, onClose, onRequireLogin, onOpenProduct, onRequestPurchase, favorite, favoriteFor, onEdit, onWithdraw }: Props) {
   const [product, setProduct] = useState<Product>(initial);
   const [detail, setDetail] = useState<Load<Product>>({ state: "loading" });
   const [similar, setSimilar] = useState<Load<SimilarProducts>>({ state: "loading" });
   const [similarKey, setSimilarKey] = useState(0);
-  const [purchase, setPurchase] = useState<PurchaseStep>({ step: "idle" });
 
   const loadDetail = useCallback((id: number, signal?: AbortSignal) => {
     setDetail({ state: "loading" });
@@ -66,7 +62,6 @@ export default function ProductDetailModal({ initial, authStatus, currentUid, on
   useEffect(() => {
     const controller = new AbortController();
     setProduct(initial);
-    setPurchase({ step: "idle" });
     loadDetail(initial.id, controller.signal);
     return () => controller.abort();
   }, [initial, loadDetail]);
@@ -83,50 +78,18 @@ export default function ProductDetailModal({ initial, authStatus, currentUid, on
 
   const isSold = product.status === "sold";
   const isOwn = currentUid !== null && product.seller_uid === currentUid;
-  const busy = purchase.step === "sending";
-
-  async function confirmPurchase() {
-    setPurchase({ step: "sending" });
-    try {
-      const result = await purchaseProduct(product.id);
-      // 201 が返ったときだけ完了として扱う
-      setPurchase({ step: "done", purchase: result });
-      setProduct((current) => ({ ...current, status: "sold" }));
-      onProductChanged();
-    } catch (error) {
-      setPurchase({ step: "error", message: apiErrorMessage(error, "purchase") });
-      if (error instanceof ApiError && error.status === 409) {
-        setProduct((current) => ({ ...current, status: "sold" }));
-        onProductChanged();
-      } else if (error instanceof ApiError && (error.kind === "timeout" || error.kind === "network")) {
-        // 完了したか分からないので、最新の状態を取り直す（成功とは表示しない）
-        loadDetail(product.id);
-        onProductChanged();
-      }
-    }
-  }
+  const offered = DELIVERY_METHODS.filter((m) => (product.delivery_methods ?? []).includes(m));
 
   function renderPurchaseArea() {
-    if (purchase.step === "done") {
-      return (
-        <div className="purchase-done" role="status">
-          <strong>購入が完了しました</strong>
-          <span>¥{yen(purchase.purchase.price_yen)} ・ 購入番号 #{purchase.purchase.id}</span>
-          <small>模擬購入です。実際の決済は行われていません。</small>
-          <button className="modal-primary" onClick={onClose}>閉じる</button>
-        </div>
-      );
-    }
-    const purchaseError = purchase.step === "error" ? <p className="auth-error" role="alert">{purchase.message}</p> : null;
     if (detail.state === "error") {
-      return <>{purchaseError}<button className="modal-primary" disabled>購入できません</button></>;
+      return <button className="modal-primary" disabled>購入依頼できません</button>;
     }
-    if (isSold) return <>{purchaseError}<button className="modal-primary" disabled>SOLD（売り切れ）</button></>;
+    if (isSold) return <button className="modal-primary" disabled>SOLD（売り切れ）</button>;
     if (authStatus === "unconfigured") return <button className="modal-primary" disabled>ログイン設定が未完了です</button>;
     if (authStatus !== "signedIn") {
       return <>
-        <button className="modal-primary" onClick={onRequireLogin} disabled={authStatus === "loading"}>ログインして購入する</button>
-        <small className="modal-caption">購入にはログインが必要です。</small>
+        <button className="modal-primary" onClick={onRequireLogin} disabled={authStatus === "loading"}>ログインして購入依頼する</button>
+        <small className="modal-caption">購入依頼にはログインが必要です。</small>
       </>;
     }
     if (isOwn) return <>
@@ -134,27 +97,18 @@ export default function ProductDetailModal({ initial, authStatus, currentUid, on
       {onEdit && <button className="modal-secondary own-edit" onClick={() => onEdit(product)}>この商品を編集する</button>}
       {onWithdraw && <button className="modal-secondary modal-danger own-withdraw" onClick={() => onWithdraw(product)}>取り下げる</button>}
     </>;
-    if (purchase.step === "confirm" || purchase.step === "sending" || purchase.step === "error") {
-      return (
-        <div className="purchase-confirm">
-          <p>¥{yen(product.price_yen)} で購入しますか？<small>模擬購入のため、決済は発生しません。</small></p>
-          {purchaseError}
-          <div className="purchase-buttons">
-            <button className="modal-secondary" onClick={() => setPurchase({ step: "idle" })} disabled={busy}>やめる</button>
-            <button className="modal-primary" onClick={confirmPurchase} disabled={busy || detail.state === "loading"}>{busy ? "購入処理中…" : "購入を確定する"}</button>
-          </div>
-        </div>
-      );
-    }
-    return <button className="modal-primary" onClick={() => setPurchase({ step: "confirm" })} disabled={detail.state === "loading"}>
-      {detail.state === "loading" ? "最新の状態を確認中…" : "購入手続きへ"}
-    </button>;
+    return <>
+      <button className="modal-primary" onClick={() => onRequestPurchase(product)} disabled={detail.state === "loading" || offered.length === 0}>
+        {detail.state === "loading" ? "最新の状態を確認中…" : "購入依頼へ進む"}
+      </button>
+      <small className="modal-caption">模擬購入です。依頼後、出品者の承認で購入が確定します。決済は発生しません。</small>
+    </>;
   }
 
   return (
-    <div className="modal-backdrop" onClick={() => !busy && onClose()} role="presentation">
+    <div className="modal-backdrop" onClick={onClose} role="presentation">
       <section className="product-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" onClick={(event) => event.stopPropagation()}>
-        <button className="modal-close" aria-label="閉じる" onClick={onClose} disabled={busy}>×</button>
+        <button className="modal-close" aria-label="閉じる" onClick={onClose}>×</button>
         <div className="modal-art">
           {product.image_url ? <img src={product.image_url} alt="" /> : <span className="photo-empty">写真なし</span>}
           {isSold && <b className="sold-badge">SOLD</b>}
@@ -172,6 +126,12 @@ export default function ProductDetailModal({ initial, authStatus, currentUid, on
           {detail.state === "loading" && <small className="inline-status"><span className="auth-spinner" aria-hidden="true" />最新の情報を確認中…</small>}
           {detail.state === "error" && <p className="auth-error" role="alert">{detail.message}</p>}
           <div className="seller-line"><span className="seller-avatar">{isOwn ? "あ" : "学"}</span><span>{isOwn ? "あなたの出品" : "出品者"}<small>出品日 {new Date(product.created_at).toLocaleDateString("ja-JP")}</small></span></div>
+          <div className="modal-methods">
+            <span className="form-label">受け取り方法</span>
+            {offered.length > 0
+              ? <ul>{offered.map((m) => <li key={m}>{DELIVERY_METHOD_LABELS[m]}<small>{isOwn ? METHOD_FEES[m].sellerNote : METHOD_FEES[m].buyer === 0 ? "追加料金なし" : `+¥${yen(METHOD_FEES[m].buyer)}`}</small></li>)}</ul>
+              : <small className="trade-muted">受け取り方法の情報がありません。</small>}
+          </div>
           {renderPurchaseArea()}
         </div>
 
@@ -192,7 +152,8 @@ export default function ProductDetailModal({ initial, authStatus, currentUid, on
             <div className="similar-list">
               {similar.data.items.map((item) => {
                 return (
-                  <button key={item.id} className="similar-card" onClick={() => onOpenProduct(item)} disabled={busy}>
+                  <div key={item.id} className="similar-item">
+                  <button className="similar-card" onClick={() => onOpenProduct(item)}>
                     {item.image_url
                       ? <img className="similar-art" src={item.image_url} alt="" loading="lazy" />
                       : <span className="similar-art photo-empty">写真なし</span>}
@@ -204,6 +165,12 @@ export default function ProductDetailModal({ initial, authStatus, currentUid, on
                       </span>
                     </span>
                   </button>
+                    {(() => {
+                      const fav = favoriteFor?.(item);
+                      return fav && <button className={"favorite-button" + (fav.on ? " on" : "")} onClick={fav.toggle} disabled={fav.busy} aria-pressed={fav.on}
+                        aria-label={(fav.on ? "お気に入りから外す：" : "お気に入りに追加：") + item.title}><span aria-hidden="true">{fav.on ? "♥" : "♡"}</span></button>;
+                    })()}
+                  </div>
                 );
               })}
             </div>

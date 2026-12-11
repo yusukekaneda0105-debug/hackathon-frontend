@@ -1,6 +1,8 @@
 // 商品の見た目（ラベル・アイコン・色）。API の値を画面用に変換する。
 import type { Condition, Product } from "../../api/marketplace";
 import type { DeliveryMode, PriceType, Skill, SkillRequestStatus } from "../../api/skills";
+import type { DeliveryMethod, FulfillmentStatus, MockShippingStatus, Trade, TradeRole, TradeStatus } from "../../api/trades";
+import type { NotificationEvent, NotificationKind } from "../../api/notifications";
 
 /** 価格予測モデルの学習データと同じカテゴリ名（backend app/ml/reference_products.csv） */
 export const CATEGORIES = ["教科書・参考書", "電卓・文具", "PC周辺機器", "実験・製図用品"] as const;
@@ -81,3 +83,82 @@ export function normalizePrice(raw: string) {
     .replace(/[０-９]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 0xfee0))
     .replace(/[,，、\s\u3000円¥￥]/g, "");
 }
+
+// ---- モノの受け取り方法と模擬取引 ----
+
+export const DELIVERY_METHOD_LABELS: Record<DeliveryMethod, string> = {
+  campus_meetup: "学内で手渡し",
+  campus_box: "学内ボックス",
+  shipping: "通常配送",
+};
+
+/**
+ * 依頼前の説明に使う、受け取り方法ごとの料金（API契約「手数料・見積と模擬精算」の表と同じ値）。
+ * 実際の金額は依頼送信後に API が返す見込額・模擬精算額を表示する。
+ */
+export const METHOD_FEES: Record<DeliveryMethod, { buyer: number; sellerNote: string }> = {
+  campus_meetup: { buyer: 0, sellerNote: "追加の負担なし" },
+  campus_box: { buyer: 100, sellerNote: "ボックス利用料100円を受取額から差し引き" },
+  shipping: { buyer: 200, sellerNote: "模擬送料を受取額から差し引き" },
+};
+
+export const TRADE_STATUS_LABELS: Record<TradeStatus, string> = {
+  pending: "出品者の承認待ち",
+  purchased: "購入確定（模擬）",
+  rejected: "出品者が拒否",
+  cancelled: "取消済み",
+};
+
+export const SHIPPING_STATUS_LABELS: Record<MockShippingStatus, string> = {
+  mock_label_created: "模擬配送ラベル作成済み",
+  mock_in_transit: "模擬配送中",
+  mock_delivered: "模擬配達完了",
+};
+
+export const FULFILLMENT_LABELS: Record<FulfillmentStatus, string> = {
+  awaiting_campus_meetup: "手渡し待ち",
+  awaiting_campus_box: "ボックス受け取り待ち",
+  awaiting_shipping: "模擬配送中",
+  awaiting_shipping_receipt: "受取確認待ち",
+  completed: "取引完了",
+};
+
+/**
+ * 一覧・詳細のバッジ。閲覧者の立場で言い方を変える。
+ * 購入確定後は受け取りの進み具合（API の fulfillment_status）を表示する。
+ */
+export function tradeBadge(t: Pick<Trade, "status" | "fulfillment_status">, role: TradeRole) {
+  if (t.status === "purchased" && t.fulfillment_status) {
+    if (t.fulfillment_status === "awaiting_shipping_receipt") return role === "buyer" ? "受取確認待ち（あなた）" : "購入者の受取確認待ち";
+    return FULFILLMENT_LABELS[t.fulfillment_status] ?? t.fulfillment_status;
+  }
+  if (t.status === "pending") return role === "buyer" ? "出品者の承認待ち" : "あなたの承認待ち";
+  if (t.status === "rejected") return role === "buyer" ? "出品者が拒否" : "拒否済み";
+  if (t.status === "cancelled") return role === "buyer" ? "取消済み" : "購入者が取消";
+  return TRADE_STATUS_LABELS[t.status] ?? t.status;
+}
+
+const NOTIFICATION_TEXT: Record<NotificationKind, Record<NotificationEvent, string>> = {
+  product: {
+    requested: "購入依頼が届きました",
+    accepted: "購入依頼が承認され、模擬購入が確定しました",
+    rejected: "購入依頼が拒否されました",
+    cancelled: "購入依頼が取り消されました",
+    mock_in_transit: "模擬配送が始まりました",
+    mock_delivered: "模擬配送が配達完了になりました。受取を確認してください",
+    completed: "購入者が受け取りを確認し、取引が完了しました",
+  },
+  skill: {
+    requested: "スキル依頼が届きました",
+    accepted: "スキル依頼が承諾されました",
+    rejected: "スキル依頼が辞退されました",
+    cancelled: "スキル依頼が取り消されました",
+    mock_in_transit: "スキル依頼の状態が変わりました",
+    mock_delivered: "スキル依頼の状態が変わりました",
+    completed: "スキル依頼が完了しました",
+  },
+};
+export function notificationText(kind: NotificationKind, event: NotificationEvent) {
+  return NOTIFICATION_TEXT[kind]?.[event] ?? "取引の状態が変わりました";
+}
+

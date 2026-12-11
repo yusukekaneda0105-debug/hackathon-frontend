@@ -4,6 +4,7 @@ import { getSkill, requestSkill, type Skill } from "../../api/skills";
 import type { AuthStatus } from "../../hooks/useAuthUser";
 import { DELIVERY_LABELS, PRICE_TYPE_LABELS, skillPrice } from "../marketplace/display";
 import SkillPhoto from "./SkillPhoto";
+import type { FavoriteControl } from "../marketplace/ProductCard";
 
 type Props = {
   id: number;
@@ -14,13 +15,15 @@ type Props = {
   onOpenRequests: () => void;
   /** 自分の出品のときに編集フォームを開く */
   onEdit: (skill: Skill) => void;
+  /** 自分以外の出品で、お気に入り API が使えるときだけ返す */
+  favoriteFor: (skill: Skill) => FavoriteControl | undefined;
   /** 自分の出品を取り下げる */
   onWithdraw: (skill: Skill) => void;
 };
 type Load = { state: "loading" } | { state: "ready"; skill: Skill } | { state: "error"; message: string };
 type Send = { step: "idle" } | { step: "sending" } | { step: "done" } | { step: "error"; message: string };
 
-export default function SkillDetail({ id, authStatus, currentUid, onBack, onRequireLogin, onOpenRequests, onEdit, onWithdraw }: Props) {
+export default function SkillDetail({ id, authStatus, currentUid, onBack, onRequireLogin, onOpenRequests, onEdit, favoriteFor, onWithdraw }: Props) {
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [message, setMessage] = useState("");
   const [send, setSend] = useState<Send>({ step: "idle" });
@@ -54,8 +57,8 @@ export default function SkillDetail({ id, authStatus, currentUid, onBack, onRequ
     if (send.step === "done") {
       return <div className="purchase-done" role="status">
         <strong>依頼を送信しました</strong>
-        <span>出品者が承諾すると、取引が始まります。状況は「スキル依頼」で確認できます。</span>
-        <button className="modal-primary" onClick={onOpenRequests}>スキル依頼を見る</button>
+        <span>出品者が承諾すると、取引が始まります。状況は右上のメニューの「取引中」で確認できます。</span>
+        <button className="modal-primary" onClick={onOpenRequests}>取引中の依頼を見る</button>
       </div>;
     }
     if (skill.status !== "active") return <button className="modal-primary" disabled>現在は依頼を受け付けていません</button>;
@@ -108,6 +111,12 @@ export default function SkillDetail({ id, authStatus, currentUid, onBack, onRequ
         </div>
         <aside className="skill-detail-side">
           <strong className="skill-side-price">{skillPrice(load.skill)}</strong>
+          {(() => {
+            const fav = favoriteFor(load.skill);
+            return fav && <button className={"favorite-inline" + (fav.on ? " on" : "")} onClick={fav.toggle} disabled={fav.busy} aria-pressed={fav.on}>
+              <span aria-hidden="true">{fav.on ? "♥" : "♡"}</span> {fav.on ? "お気に入り済み" : "お気に入り"}
+            </button>;
+          })()}
           {requestArea(load.skill)}
         </aside>
       </div>}

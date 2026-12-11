@@ -107,16 +107,27 @@ const FIELD_LABELS: Record<string, string> = {
   duration_minutes: "所要時間",
   status: "状態",
   image_path: "写真",
+  delivery_methods: "受け取り方法",
+  requested_methods: "希望する受け取り方法",
+  selected_method: "受け取り方法",
+  shipping_destination: "配送先",
+  postal_code: "郵便番号",
+  address_line: "住所",
+  shipping_parcel: "荷物のサイズ",
+  weight_grams: "重さ",
+  length_cm: "縦",
+  width_cm: "横",
+  height_cm: "高さ",
 };
 
 export type ApiContext =
-  | "load" | "detail" | "similar" | "estimate" | "create" | "purchase" | "generate"
+  | "load" | "detail" | "similar" | "estimate" | "create" | "generate"
   | "update" | "favorite" | "skills" | "skill" | "skillCreate" | "request" | "requests" | "requestUpdate"
-  | "skillUpdate" | "myProducts" | "mySkills" | "purchases" | "withdraw" | "skillWithdraw";
+  | "skillUpdate" | "myProducts" | "mySkills" | "purchases" | "withdraw" | "skillWithdraw"
+  | "purchaseRequest" | "trades" | "trade" | "tradeUpdate" | "shippingUpdate" | "notifications";
 
 /** 404 のとき「対象が見つからない」と言える場面（それ以外の 404 は API 未実装・接続先違いの可能性） */
 const NOT_FOUND_TEXT: Partial<Record<ApiContext, string>> = {
-  purchase: "この商品は見つかりませんでした。削除された可能性があります。",
   detail: "この商品は見つかりませんでした。削除された可能性があります。",
   similar: "この商品は見つかりませんでした。削除された可能性があります。",
   update: "この商品は見つかりませんでした。削除された可能性があります。",
@@ -126,6 +137,30 @@ const NOT_FOUND_TEXT: Partial<Record<ApiContext, string>> = {
   requestUpdate: "この依頼は見つかりませんでした。",
   skillUpdate: "このスキルは見つかりませんでした。削除された可能性があります。",
   skillWithdraw: "このスキルはすでに取り下げられたか、見つかりません。",
+  purchaseRequest: "この商品は見つかりませんでした。取り下げられた可能性があります。",
+  tradeUpdate: "この取引は見つかりませんでした。",
+  trade: "この取引は見つかりませんでした。取引の当事者だけが開けます。",
+  favorite: "この出品は見つかりませんでした。取り下げられた可能性があります。",
+  shippingUpdate: "この取引は見つかりませんでした。",
+};
+
+/** バックエンドが返す detail の文言ごとの説明（API契約・実装の文言と完全一致したときだけ使う） */
+const DETAIL_TEXT: Record<string, string> = {
+  "Product is already sold": "この商品はすでに売り切れています。",
+  "Product is no longer available": "この商品はすでに売り切れか、取り下げられています。",
+  "Purchase request is no longer pending": "この依頼はすでに承認・拒否・取消されています。一覧を読み込み直してください。",
+  "Invalid mock shipping status transition": "模擬配送の状態がすでに変わっています。一覧を読み込み直してください。",
+  "Requested methods are not offered by this product": "出品者が対応していない受け取り方法が含まれています。商品の最新情報を確認してください。",
+  "Select one of the buyer's requested methods": "購入者が希望した受け取り方法から選んでください。",
+  "You cannot request your own product": "自分が出品した商品には購入依頼できません。",
+  "This action is not allowed for your role": "この取引でその操作をする権限がありません。",
+  "Mock shipping provider unavailable": "模擬配送の見積もり・手配を現在利用できません。時間をおいて再度お試しください。",
+  "You cannot favorite your own listing": "自分の出品はお気に入りに登録できません。",
+  "Purchase is not awaiting receipt": "この取引は、受け取りの確認ができる状態ではありません（購入が確定していないか、すでに完了しています）。画面を読み込み直してください。",
+  "Mock shipment has not been delivered": "模擬配送がまだ配達完了になっていないため、受け取りを確認できません。",
+  "Choose either active_only or completed_only": "一覧の絞り込みの指定が正しくありません。",
+  "Notification not found": "このお知らせは見つかりませんでした。",
+  "Direct purchase is disabled; create a purchase request": "即時購入は廃止されました。購入依頼から手続きしてください。",
 };
 
 /** API エラーを利用者向けの日本語にする。成功と誤解される文言は返さない。 */
@@ -138,11 +173,12 @@ export function apiErrorMessage(error: unknown, context: ApiContext): string {
       return "サーバーに接続できませんでした。APIが起動しているか、通信環境を確認してください。";
     case "timeout":
       // 送信済みの出品・購入は、応答が届かなくてもサーバー側で完了している可能性がある
-      if (context === "purchase") return "サーバーの応答がなく、購入が完了したか確認できませんでした。商品の状態（SOLD表示）を確認してから、必要なら再度お試しください。";
       if (context === "create" || context === "skillCreate") return "サーバーの応答がなく、出品が完了したか確認できませんでした。一覧を確認してから、必要なら再度お試しください。";
       if (context === "update") return "サーバーの応答がなく、変更が保存されたか確認できませんでした。商品を開き直して確認してください。";
       if (context === "skillUpdate") return "サーバーの応答がなく、変更が保存されたか確認できませんでした。スキルを開き直して確認してください。";
-      if (context === "request") return "サーバーの応答がなく、依頼が送信されたか確認できませんでした。「スキル依頼」画面で確認してから、必要なら再度お試しください。";
+      if (context === "request") return "サーバーの応答がなく、依頼が送信されたか確認できませんでした。「取引中」画面で確認してから、必要なら再度お試しください。";
+      if (context === "purchaseRequest") return "サーバーの応答がなく、購入依頼が送信されたか確認できませんでした。「取引中」画面で確認してから、必要なら再度お試しください。";
+      if (context === "tradeUpdate" || context === "shippingUpdate") return "サーバーの応答がなく、取引の状態が変わったか確認できませんでした。一覧を読み込み直して確認してください。";
       if (context === "requestUpdate") return "サーバーの応答がなく、依頼の状態が変わったか確認できませんでした。一覧を読み込み直して確認してください。";
       if (context === "generate") return "Geminiから応答がありませんでした。時間をおいてもう一度お試しください。";
       return "サーバーの応答がありません（タイムアウト）。時間をおいて再度お試しください。";
@@ -151,6 +187,12 @@ export function apiErrorMessage(error: unknown, context: ApiContext): string {
   }
 
   const status = error.status ?? 0;
+  if (error.detail === "Product has a pending purchase request") {
+    return context === "purchaseRequest"
+      ? "この商品には、出品者の返答待ちの購入依頼がすでにあります。今は購入依頼できません。"
+      : "この商品には返答待ちの購入依頼があるため、今は編集・取り下げできません。「取引中」で承認または拒否してください。";
+  }
+  if (typeof error.detail === "string" && DETAIL_TEXT[error.detail]) return DETAIL_TEXT[error.detail];
   if (status === 401) return "ログインの確認に失敗しました。もう一度ログインしてからお試しください。";
   if (status === 404) {
     const notFound = NOT_FOUND_TEXT[context];
@@ -170,8 +212,7 @@ export function apiErrorMessage(error: unknown, context: ApiContext): string {
   if (context === "request" && status === 403) return "自分が出品したスキルには依頼できません。";
   if (context === "requestUpdate" && status === 403) return "この依頼を操作する権限がありません。";
   if ((context === "request" || context === "requestUpdate") && status === 409) return "依頼の状態が変わったため、この操作はできません。一覧を読み込み直してください。";
-  if (context === "purchase" && status === 403) return "自分が出品した商品は購入できません。";
-  if (context === "purchase" && status === 409) return "この商品はすでに売り切れています。";
+  if (context === "tradeUpdate" && status === 409) return "取引の状態が変わったため、この操作はできません。一覧を読み込み直してください。";
   if (status === 422) {
     const fields = Array.isArray(error.detail)
       ? [...new Set(error.detail.map((item) => {
@@ -185,7 +226,7 @@ export function apiErrorMessage(error: unknown, context: ApiContext): string {
   if (status === 503) {
     if (context === "estimate") return "価格予測モデルを現在利用できません。";
     if (context === "generate") return "Geminiの設定または呼び出しに問題があります。Vertex AIの設定を確認してください。";
-    if (context === "create" || context === "purchase" || context === "update" || context === "favorite" || context === "skillCreate" || context === "request" || context === "requestUpdate" || context === "requests" || context === "skillUpdate" || context === "myProducts" || context === "mySkills" || context === "purchases" || context === "withdraw" || context === "skillWithdraw") return "サーバー側の認証またはデータベースの設定に問題があり、処理できませんでした。";
+    if (context === "create" || context === "update" || context === "favorite" || context === "skillCreate" || context === "request" || context === "requestUpdate" || context === "requests" || context === "skillUpdate" || context === "myProducts" || context === "mySkills" || context === "purchases" || context === "withdraw" || context === "skillWithdraw" || context === "purchaseRequest" || context === "trades" || context === "trade" || context === "notifications" || context === "tradeUpdate" || context === "shippingUpdate") return "サーバー側の認証またはデータベースの設定に問題があり、処理できませんでした。";
     return "サーバー側のデータベース設定に問題があり、読み込めませんでした。";
   }
   if (status >= 500) return "サーバーでエラーが発生しました。時間をおいて再度お試しください。";
