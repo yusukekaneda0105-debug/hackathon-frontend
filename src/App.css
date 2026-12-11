@@ -384,3 +384,65 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .history-action-danger,.modal-danger{border-color:#b42318;color:#b42318;background:#fff}
 .history-action-danger:hover,.modal-danger:hover{background:#fef3f2}
 .own-withdraw{margin-top:8px}
+
+/* ---- 受け取り方法・購入依頼・取引中（すべて模擬） ---- */
+.method-picker{display:flex;flex-direction:column;gap:8px;margin:0;padding:14px;border:1px solid #d9dfdb;border-radius:8px}
+.method-picker legend{padding:0 4px}
+.method-option{display:flex;align-items:flex-start;gap:10px;min-height:44px;padding:8px 10px;border:1px solid #e3e8e5;border-radius:6px;cursor:pointer}
+.method-option:has(input:checked){border-color:#28764f;background:#f3f8f5}
+.method-option input{width:18px;height:18px;margin:2px 0 0;accent-color:#28764f}
+.method-option span{display:flex;flex-direction:column;gap:2px}.method-option strong{font-size:14px}.method-option small{color:#5c6c62;font-size:12px}
+.method-note,.trade-muted{color:#5c6c62;font-size:12px;line-height:1.6}
+.method-off{margin:0;color:#8a948e;font-size:12px}
+.sim-banner{margin:0 0 16px;padding:10px 14px;border-left:4px solid #c08a1e;border-radius:4px;color:#5b4410;background:#fdf6e5;font-size:13px}
+.sim-note{margin:0 0 10px;color:#7a5a00;font-size:12px;font-weight:700}
+.checkout-page{max-width:950px;margin:auto}
+.checkout-layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px;align-items:start;margin-top:8px}
+.checkout-main{display:flex;flex-direction:column;gap:16px}
+.checkout-card{padding:16px;border:1px solid #d9dfdb;border-radius:8px;background:#fff}
+.checkout-product{display:flex;gap:16px;align-items:center}
+.checkout-product div{display:flex;flex-direction:column;gap:4px;min-width:0}.checkout-product small{color:#5c6c62;font-size:12px}
+.checkout-price{color:#174b34;font-size:20px;font-weight:700}
+.shipping-fields{display:flex;flex-direction:column;gap:10px;margin:0}
+.parcel-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.parcel-grid span{font-size:12px;color:#405248}
+.checkout-side{position:sticky;top:142px;display:flex;flex-direction:column;gap:12px}
+.checkout-side h2{margin:0;font-size:16px}
+.checkout-notes{margin:0;padding-left:18px;color:#405248;font-size:12px;line-height:1.7}
+.checkout-done{display:flex;flex-direction:column;gap:6px;margin:16px 0;padding:14px 16px;border-radius:8px;color:#174b34;background:#e3efe7;font-size:13px}
+.checkout-done-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.fee-table{margin:0}.fee-table h4{margin:0 0 6px;font-size:13px}
+.fee-table dl,dl.fee-table{margin:0}
+.fee-table div{display:flex;justify-content:space-between;gap:12px;padding:3px 0;font-size:13px}
+.fee-table dt{color:#405248}.fee-table dd{margin:0;font-variant-numeric:tabular-nums}
+.fee-table .fee-total{margin-top:2px;padding-top:6px;border-top:1px solid #e3e8e5;font-weight:700}.fee-table .fee-total dt{color:#202a25}
+.fee-seller{margin-top:8px!important;padding-top:6px;border-top:1px dashed #d9dfdb}
+.fee-table dd.negative{color:#b42318}
+.fee-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}.fee-grid .fee-table{padding:12px;border:1px solid #e3e8e5;border-radius:6px}
+.trade-detail{display:flex;flex-direction:column;gap:10px;padding:12px 0 4px}
+.trade-sub{margin:6px 0 0;font-size:14px}.trade-sub small{margin-left:8px;color:#5c6c62;font-size:11px;font-weight:400}
+.trade-facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px 16px;margin:0}
+.trade-facts div{display:flex;flex-direction:column;gap:2px}.trade-facts dt{color:#5c6c62;font-size:11px}.trade-facts dd{margin:0;font-size:13px;overflow-wrap:anywhere}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.mock-shipping{display:flex;flex-direction:column;gap:8px}
+.ship-steps{display:flex;gap:4px;margin:4px 0 0;padding:0;list-style:none;font-size:11px}
+.ship-steps li{flex:1;padding:6px 4px;border-top:4px solid #e3e8e5;color:#8a948e;text-align:center}
+.ship-steps li.done{border-color:#8fbfa3;color:#405248}.ship-steps li.current{border-color:#28764f;color:#174b34;font-weight:700}
+.trades-page{max-width:900px;margin:auto}
+.trades-jump{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}
+.trades-jump a{padding:6px 12px;border:1px solid #d9dfdb;border-radius:999px;color:#205d3d;font-size:12px;text-decoration:none}
+.trade-section{scroll-margin-top:150px;margin-top:28px}
+.trade-section h2{margin:0 0 12px;font-size:17px}
+.trade-row{padding-bottom:10px;border-bottom:1px solid #e3e8e5}.trade-row .history-row{border-bottom:0}
+.trade-badges{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.request-status.trade-pending{color:#7a5a00;background:#fbf3d6}.request-status.trade-purchased{color:#fff;background:#28764f}
+.request-status.ship{color:#174b34;background:#e3efe7}
+.trade-approve{display:flex;flex-direction:column;gap:8px;margin:0 0 6px}
+.approve-methods{display:flex;flex-wrap:wrap;gap:6px 16px;margin:0;padding:8px 10px;border:1px solid #e3e8e5;border-radius:6px;font-size:13px}
+.approve-methods legend{padding:0 4px;color:#405248;font-size:12px}
+.approve-methods label{display:flex;align-items:center;gap:6px;min-height:32px}
+.trade-toggle{margin-top:6px;font-size:12px}
+.modal-methods{display:flex;flex-direction:column;gap:4px;margin:12px 0}
+.modal-methods ul{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.modal-methods li{display:flex;gap:6px;align-items:baseline;padding:4px 10px;border:1px solid #d9dfdb;border-radius:999px;font-size:12px}.modal-methods li small{color:#5c6c62;font-size:11px}
+@media(max-width:720px){.checkout-layout{grid-template-columns:1fr}.checkout-side{position:static}.parcel-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.trade-badges{flex-direction:row;margin:0 0 8px auto}.trade-section{scroll-margin-top:170px}}
+.trade-done{margin:0 0 10px;padding:8px 12px;border-radius:6px;color:#174b34;background:#e3efe7;font-size:13px}

@@ -4,7 +4,8 @@ import {
   createProduct, estimatePrice, generateDescription, updateProduct,
   type Condition, type PriceEstimate, type Product, type ProductUpdate,
 } from "../../api/marketplace";
-import { CATEGORIES, CONDITION_LABELS, normalizePrice, yen } from "./display";
+import { CATEGORIES, CONDITION_LABELS, DELIVERY_METHOD_LABELS, METHOD_FEES, normalizePrice, yen } from "./display";
+import { DELIVERY_METHODS, type DeliveryMethod } from "../../api/trades";
 import { uploadProductPhoto } from "../../firebase/storage";
 
 type Props = {
@@ -29,6 +30,8 @@ export default function ListingDialog({ product, onClose, onSaved }: Props) {
   const [brand, setBrand] = useState(product?.brand ?? "");
   const [condition, setCondition] = useState<Condition>(product?.condition ?? "good");
   const [price, setPrice] = useState(product ? String(product.price_yen) : "");
+  // API契約: 省略時と移行前の商品は「学内で手渡し」だけ
+  const [methods, setMethods] = useState<DeliveryMethod[]>(product?.delivery_methods ?? ["campus_meetup"]);
   const [photo, setPhoto] = useState<File | null>(null);
   const [keepImage, setKeepImage] = useState<string | null>(product?.image_url ?? null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -90,6 +93,7 @@ export default function ListingDialog({ product, onClose, onSaved }: Props) {
     if (!description.trim()) return "商品説明を入力してください。";
     if (description.trim().length > 4000) return "説明は4000文字以内にしてください。";
     if (brand.trim().length > 80) return "ブランドは80文字以内にしてください。";
+    if (methods.length === 0) return "受け取り方法を1つ以上選んでください。";
     if (!/^\d+$/.test(normalizedPrice) || Number(normalizedPrice) < 1 || Number(normalizedPrice) > MAX_PRICE) return "販売価格は1円以上の整数で入力してください。";
     return null;
   }
@@ -104,6 +108,8 @@ export default function ListingDialog({ product, onClose, onSaved }: Props) {
     setError(null);
     try {
       const image_url = photo ? await uploadProductPhoto(photo) : keepImage;
+      // 受け取り方法は選択肢の順にそろえて送る
+      const delivery_methods = DELIVERY_METHODS.filter((m) => methods.includes(m));
       const fields = { title: title.trim(), description: description.trim(), category, brand: brand.trim() || null, condition, price_yen: Number(normalizedPrice), image_url };
       if (product) {
         // 変更した項目だけを送る
@@ -111,10 +117,12 @@ export default function ListingDialog({ product, onClose, onSaved }: Props) {
         (Object.keys(fields) as (keyof typeof fields)[]).forEach((key) => {
           if (fields[key] !== product[key]) (changes as Record<string, unknown>)[key] = fields[key];
         });
+        const before = DELIVERY_METHODS.filter((m) => (product.delivery_methods ?? []).includes(m));
+        if (before.join() !== delivery_methods.join()) changes.delivery_methods = delivery_methods;
         if (Object.keys(changes).length === 0) { setSubmitting(false); setError("変更された項目がありません。"); return; }
         onSaved(await updateProduct(product.id, changes));
       } else {
-        onSaved(await createProduct(fields));
+        onSaved(await createProduct({ ...fields, delivery_methods }));
       }
     } catch (err) {
       setError(apiErrorMessage(err, editing ? "update" : "create") + (photo ? " 写真保存の設定も確認してください。" : ""));
@@ -165,6 +173,19 @@ export default function ListingDialog({ product, onClose, onSaved }: Props) {
           <label className="listing-field"><span className="form-label">商品説明</span>
             <textarea value={description} onChange={(e) => setDescription(e.target.value)} maxLength={4000} rows={5} placeholder="商品の状態や付属品などを入力してください" disabled={locked} />
           </label>
+
+          <fieldset className="method-picker" disabled={locked}>
+            <legend className="form-label">受け取り方法 <small>複数選べます</small></legend>
+            {DELIVERY_METHODS.map((m) => (
+              <label key={m} className="method-option">
+                <input type="checkbox" checked={methods.includes(m)}
+                  onChange={(e) => setMethods((cur) => e.target.checked ? [...cur, m] : cur.filter((x) => x !== m))} />
+                <span><strong>{DELIVERY_METHOD_LABELS[m]}</strong>
+                  <small>購入者 {METHOD_FEES[m].buyer === 0 ? "追加料金なし" : `+¥${yen(METHOD_FEES[m].buyer)}`}・{METHOD_FEES[m].sellerNote}</small></span>
+              </label>
+            ))}
+            <small className="method-note">販売手数料10%は出品者負担です。購入者が希望した方法から、承認時に1つを選びます。配送・決済・送金はすべて模擬で、実際には行われません。</small>
+          </fieldset>
 
           <section className="listing-ai-box">
             <div className="estimate-head">

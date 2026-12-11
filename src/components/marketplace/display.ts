@@ -1,6 +1,7 @@
 // 商品の見た目（ラベル・アイコン・色）。API の値を画面用に変換する。
 import type { Condition, Product } from "../../api/marketplace";
 import type { DeliveryMode, PriceType, Skill, SkillRequestStatus } from "../../api/skills";
+import type { DeliveryMethod, MockShippingStatus, TradeStatus } from "../../api/trades";
 
 /** 価格予測モデルの学習データと同じカテゴリ名（backend app/ml/reference_products.csv） */
 export const CATEGORIES = ["教科書・参考書", "電卓・文具", "PC周辺機器", "実験・製図用品"] as const;
@@ -81,3 +82,35 @@ export function normalizePrice(raw: string) {
     .replace(/[０-９]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 0xfee0))
     .replace(/[,，、\s\u3000円¥￥]/g, "");
 }
+
+// ---- モノの受け取り方法と模擬取引 ----
+
+export const DELIVERY_METHOD_LABELS: Record<DeliveryMethod, string> = {
+  campus_meetup: "学内で手渡し",
+  campus_box: "学内ボックス",
+  shipping: "通常配送",
+};
+
+/**
+ * 依頼前の説明に使う、受け取り方法ごとの料金（API契約「手数料・見積と模擬精算」の表と同じ値）。
+ * 実際の金額は依頼送信後に API が返す見込額・模擬精算額を表示する。
+ */
+export const METHOD_FEES: Record<DeliveryMethod, { buyer: number; sellerNote: string }> = {
+  campus_meetup: { buyer: 0, sellerNote: "出品者の追加負担なし" },
+  campus_box: { buyer: 100, sellerNote: "出品者もボックス利用料100円を負担" },
+  shipping: { buyer: 200, sellerNote: "配送業者の模擬送料は出品者の受取額から差し引き" },
+};
+export const SALES_FEE_RATE_LABEL = "販売手数料10%（出品者負担）";
+
+export const TRADE_STATUS_LABELS: Record<TradeStatus, string> = {
+  pending: "出品者の承認待ち",
+  purchased: "購入確定（模擬）",
+  rejected: "出品者が拒否",
+  cancelled: "取消済み",
+};
+
+export const SHIPPING_STATUS_LABELS: Record<MockShippingStatus, string> = {
+  mock_label_created: "模擬配送ラベル作成済み",
+  mock_in_transit: "模擬配送中",
+  mock_delivered: "模擬配達完了",
+};

@@ -1,41 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { HISTORY_PAGE_SIZE, listMyProducts, listMyPurchases, listMySkills, type MySkillItem, type PurchaseHistoryItem } from "../../api/account";
-import { apiErrorMessage, isAbortError, type ApiContext } from "../../api/client";
+import { useState } from "react";
+import { formatDate, usePaged } from "./paging";
+import { listMyProducts, listMyPurchases, listMySkills, type MySkillItem, type PurchaseHistoryItem } from "../../api/account";
 import type { Product } from "../../api/marketplace";
 import { SKILL_PRICE_KIND, SKILL_STATUS_LABELS, skillPrice, yen } from "../marketplace/display";
 import SkillPhoto from "../skills/SkillPhoto";
 
-// ---- ページ分割の読み込み（limit・offset。返った件数が limit 未満なら末尾） ----
-type Paged<T> = { items: T[]; loading: boolean; error: string | null; done: boolean };
-
-function usePaged<T>(fetchPage: (offset: number, signal: AbortSignal) => Promise<T[]>, context: ApiContext, reloadKey: number) {
-  const [state, setState] = useState<Paged<T>>({ items: [], loading: true, error: null, done: false });
-  const controller = useRef<AbortController | null>(null);
-
-  const load = useCallback((offset: number) => {
-    controller.current?.abort();
-    const c = new AbortController();
-    controller.current = c;
-    setState((s) => ({ ...s, items: offset === 0 ? [] : s.items, loading: true, error: null }));
-    fetchPage(offset, c.signal)
-      .then((page) => setState((s) => ({ items: offset === 0 ? page : [...s.items, ...page], loading: false, error: null, done: page.length < HISTORY_PAGE_SIZE })))
-      .catch((e) => { if (!isAbortError(e)) setState((s) => ({ ...s, loading: false, error: apiErrorMessage(e, context) })); });
-  }, [fetchPage, context]);
-
-  // 先頭ページから読み直す（出品・編集・購入のあとも先頭から）
-  useEffect(() => {
-    load(0);
-    return () => controller.current?.abort();
-  }, [load, reloadKey]);
-
-  return { ...state, loadMore: () => load(state.items.length), retry: () => load(state.items.length) };
-}
-
-function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString("ja-JP", { year: "numeric", month: "2-digit", day: "2-digit" });
-}
-
-function Thumb({ url }: { url: string | null }) {
+export function Thumb({ url }: { url: string | null }) {
   const [broken, setBroken] = useState(false);
   return (
     <span className="history-thumb">
@@ -44,7 +14,7 @@ function Thumb({ url }: { url: string | null }) {
   );
 }
 
-function ListFooter({ loading, error, done, empty, count, onMore, onRetry, what }: {
+export function ListFooter({ loading, error, done, empty, count, onMore, onRetry, what }: {
   loading: boolean; error: string | null; done: boolean; empty: boolean; count: number; onMore: () => void; onRetry: () => void; what: string;
 }) {
   if (error) return <div className="list-status error" role="alert"><strong>{what}を読み込めませんでした</strong><span>{error}</span><button className="header-link" onClick={onRetry}>再読み込み</button></div>;
@@ -188,7 +158,7 @@ export function MyPurchasesPage({ reloadKey, onOpenProduct }: { reloadKey: numbe
 }
 
 // ---- マイページ（仕様が確定するまで、メールアドレスと各ページへのリンクだけ） ----
-export function MyPage({ email, onMine, onPurchases }: { email: string | null; onMine: () => void; onPurchases: () => void }) {
+export function MyPage({ email, onMine, onPurchases, onTrades }: { email: string | null; onMine: () => void; onPurchases: () => void; onTrades: () => void }) {
   return (
     <section className="my-page" aria-labelledby="my-page-title">
       <div className="catalog-heading"><h1 id="my-page-title">マイページ</h1></div>
@@ -196,6 +166,7 @@ export function MyPage({ email, onMine, onPurchases }: { email: string | null; o
       <ul className="my-page-links">
         <li><button onClick={onMine}>出品した商品</button></li>
         <li><button onClick={onPurchases}>購入した商品</button></li>
+        <li><button onClick={onTrades}>取引中</button></li>
       </ul>
     </section>
   );

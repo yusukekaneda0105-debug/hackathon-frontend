@@ -52,8 +52,8 @@ export default function SkillDetail({ id, authStatus, currentUid, onBack, onRequ
     if (send.step === "done") {
       return <div className="purchase-done" role="status">
         <strong>依頼を送信しました</strong>
-        <span>出品者が承諾すると、取引が始まります。状況は「スキル依頼」で確認できます。</span>
-        <button className="modal-primary" onClick={onOpenRequests}>スキル依頼を見る</button>
+        <span>出品者が承諾すると、取引が始まります。状況は右上のメニューの「取引中」で確認できます。</span>
+        <button className="modal-primary" onClick={onOpenRequests}>取引中の依頼を見る</button>
       </div>;
     }
     if (skill.status !== "active") return <button className="modal-primary" disabled>現在は依頼を受け付けていません</button>;

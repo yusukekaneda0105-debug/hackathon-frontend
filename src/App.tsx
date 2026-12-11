@@ -11,7 +11,8 @@ import { CATEGORIES, SKILL_CATEGORIES } from "./components/marketplace/display";
 import SkillDetail from "./components/skills/SkillDetail";
 import SkillForm from "./components/skills/SkillForm";
 import SkillList from "./components/skills/SkillList";
-import SkillRequests from "./components/skills/SkillRequests";
+import PurchaseRequestPage from "./components/trades/PurchaseRequestPage";
+import TradesPage from "./components/trades/TradesPage";
 import { useAuthUser } from "./hooks/useAuthUser";
 import { authErrorMessage, missingFirebaseEnv, signOutCurrentUser } from "./firebase/emailAuth";
 import { apiErrorMessage, isAbortError } from "./api/client";
@@ -21,8 +22,8 @@ import { addFavorite, getProduct, listFavorites, listProducts, removeFavorite, w
 // ---- 画面の切り替え（URL の # 以降で表す。再読み込みしても同じ画面に戻れる） ----
 type Route =
   | { name: "home" } | { name: "sell" } | { name: "mine"; tab?: "skills" } | { name: "favorites" } | { name: "edit"; id: number }
-  | { name: "account" } | { name: "purchases" }
-  | { name: "skills" } | { name: "skillNew" } | { name: "skill"; id: number } | { name: "skillEdit"; id: number } | { name: "requests" };
+  | { name: "account" } | { name: "purchases" } | { name: "trades" } | { name: "buy"; id: number }
+  | { name: "skills" } | { name: "skillNew" } | { name: "skill"; id: number } | { name: "skillEdit"; id: number };
 
 function parseRoute(hash: string): Route {
   const path = hash.replace(/^#\/?/, "");
@@ -36,7 +37,9 @@ function parseRoute(hash: string): Route {
   const skillEditId = path.match(/^skills\/(\d+)\/edit$/); if (skillEditId) return { name: "skillEdit", id: Number(skillEditId[1]) };
   if (path === "skills") return { name: "skills" };
   if (path === "skills/new") return { name: "skillNew" };
-  if (path === "requests") return { name: "requests" };
+  // 旧「スキル依頼」画面（#requests）は「取引中」に統合した
+  if (path === "trades" || path === "requests") return { name: "trades" };
+  const buyId = path.match(/^products\/(\d+)\/request$/); if (buyId) return { name: "buy", id: Number(buyId[1]) };
   const editId = id("edit"); if (editId) return { name: "edit", id: editId };
   const skillId = id("skills"); if (skillId) return { name: "skill", id: skillId };
   return { name: "home" };
@@ -49,11 +52,12 @@ function routeHash(route: Route) {
     case "skill": return "#skills/" + route.id;
     case "skillNew": return "#skills/new";
     case "skillEdit": return "#skills/" + route.id + "/edit";
+    case "buy": return "#products/" + route.id + "/request";
     default: return "#" + route.name;
   }
 }
-const SKILL_ROUTES: Route["name"][] = ["skills", "skillNew", "skill", "skillEdit", "requests"];
-const LOGIN_ROUTES: Route["name"][] = ["sell", "mine", "favorites", "edit", "account", "purchases", "skillNew", "skillEdit", "requests"];
+const SKILL_ROUTES: Route["name"][] = ["skills", "skillNew", "skill", "skillEdit"];
+const LOGIN_ROUTES: Route["name"][] = ["sell", "mine", "favorites", "edit", "account", "purchases", "trades", "buy", "skillNew", "skillEdit"];
 
 type ProductsState = { state: "loading" } | { state: "ready"; items: Product[] } | { state: "error"; message: string };
 type FavoritesState = { state: "off" } | { state: "loading" } | { state: "ready"; items: Product[] } | { state: "error"; message: string };
@@ -271,7 +275,12 @@ export default function App() {
       case "purchases":
         return <MyPurchasesPage reloadKey={reloadKey} onOpenProduct={openProductById} />;
       case "account":
-        return <MyPage email={user?.email ?? null} onMine={() => navigate({ name: "mine" })} onPurchases={() => navigate({ name: "purchases" })} />;
+        return <MyPage email={user?.email ?? null} onMine={() => navigate({ name: "mine" })} onPurchases={() => navigate({ name: "purchases" })} onTrades={() => navigate({ name: "trades" })} />;
+      case "trades":
+        return <TradesPage reloadKey={reloadKey} onOpenProduct={openProductById} onOpenSkill={(id) => navigate({ name: "skill", id })} onProductChanged={reload} />;
+      case "buy":
+        return <PurchaseRequestPage key={route.id} productId={route.id} uid={uid} onBack={() => navigate({ name: "home" })}
+          onOpenTrades={() => navigate({ name: "trades" })} onChanged={reload} />;
       case "favorites":
         return <>
           <div className="catalog-heading"><h1>お気に入り</h1>{favorites.state === "ready" && <span className="catalog-count">{favorites.items.length}件</span>}</div>
@@ -287,7 +296,7 @@ export default function App() {
         return <SkillList category={skillCategory} query={query} currentUid={uid} signedIn={status === "signedIn"} onOpen={(id) => navigate({ name: "skill", id })} />;
       case "skill":
         return <SkillDetail id={route.id} authStatus={status} currentUid={uid} onBack={() => navigate({ name: "skills" })}
-          onRequireLogin={() => openAuth("login")} onOpenRequests={() => navigate({ name: "requests" })}
+          onRequireLogin={() => openAuth("login")} onOpenRequests={() => navigate({ name: "trades" })}
           onEdit={(s) => { setSkillEditReturn(null); navigate({ name: "skillEdit", id: s.id }); }} />;
       case "skillEdit": {
         const back = skillEditReturn ?? { name: "skill" as const, id: route.id };
@@ -299,8 +308,6 @@ export default function App() {
         return <SkillForm onClose={() => navigate({ name: "skills" })} onSaved={(s) => {
           setNotice({ kind: "success", text: "スキルを出品しました。" }); navigate({ name: "skill", id: s.id });
         }} />;
-      case "requests":
-        return <SkillRequests onOpenSkill={(id) => navigate({ name: "skill", id })} />;
       case "home":
         return <>
           <div className="catalog-heading">
@@ -352,6 +359,7 @@ export default function App() {
                     { label: "マイページ", onSelect: () => navigate({ name: "account" }) },
                     { label: "出品した商品", onSelect: () => navigate({ name: "mine" }) },
                     { label: "購入した商品", onSelect: () => navigate({ name: "purchases" }) },
+                    { label: "取引中", onSelect: () => navigate({ name: "trades" }) },
                     { label: "ログアウト", onSelect: signOut },
                   ]}
                 >
@@ -389,7 +397,7 @@ export default function App() {
         <small>Re:Campus</small>
       </footer>
       {selected && <ProductDetailModal initial={selected} authStatus={status} currentUid={uid} onClose={() => setSelected(null)}
-        onRequireLogin={() => openAuth("login")} onOpenProduct={setSelected} onProductChanged={reload}
+        onRequireLogin={() => openAuth("login")} onOpenProduct={setSelected} onRequestPurchase={(p) => openLoggedIn({ name: "buy", id: p.id })}
         favorite={favoriteFor(selected)} onEdit={(p) => navigate({ name: "edit", id: p.id })} onWithdraw={withdrawListing} />}
       {authMode && <AuthDialog initialMode={authMode} onClose={() => setAuthMode(null)} onSuccess={(m) => { setAuthMode(null); setNotice({ kind: "success", text: m }); }} />}
     </div>
