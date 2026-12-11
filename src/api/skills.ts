@@ -68,6 +68,10 @@ export function createSkill(body: SkillCreate) {
 export function updateSkill(id: number, body: SkillUpdate) {
   return apiRequest<Skill>("/api/v1/skills/" + id, { method: "PATCH", body, auth: true });
 }
+/** 販売中のスキルを出品者本人が取り下げる。進行中の依頼があれば409。 */
+export function withdrawSkill(id: number) {
+  return apiRequest<null>("/api/v1/skills/" + id + "/withdraw", { method: "POST", auth: true });
+}
 export function requestSkill(id: number, message: string) {
   return apiRequest<SkillRequest>("/api/v1/skills/" + id + "/requests", { method: "POST", body: { message }, auth: true });
 }
