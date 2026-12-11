@@ -164,13 +164,14 @@ export default function App() {
     }
   }
 
-  async function withdrawSkillListing(id: number, title: string) {
+  async function withdrawSkillListing(id: number, title: string, afterSuccess?: () => void) {
     const confirmed = window.confirm(`「${title}」を取り下げますか？\\n取り下げ後はスキル一覧と出品一覧から非表示になります。`);
     if (!confirmed) return;
     try {
       await withdrawSkill(id);
       setNotice({ kind: "success", text: "スキルを取り下げました。" });
       reload();
+      afterSuccess?.();
     } catch (error) {
       setNotice({ kind: "error", text: apiErrorMessage(error, "skillWithdraw") });
     }
@@ -288,7 +289,8 @@ export default function App() {
       case "skill":
         return <SkillDetail id={route.id} authStatus={status} currentUid={uid} onBack={() => navigate({ name: "skills" })}
           onRequireLogin={() => openAuth("login")} onOpenRequests={() => navigate({ name: "requests" })}
-          onEdit={(s) => { setSkillEditReturn(null); navigate({ name: "skillEdit", id: s.id }); }} />;
+          onEdit={(s) => { setSkillEditReturn(null); navigate({ name: "skillEdit", id: s.id }); }}
+          onWithdraw={(s) => withdrawSkillListing(s.id, s.title, () => navigate({ name: "skills" }))} />;
       case "skillEdit": {
         const back = skillEditReturn ?? { name: "skill" as const, id: route.id };
         return <EditSkill id={route.id} uid={uid} backLabel={skillEditReturn ? "出品した商品へ戻る" : undefined} onClose={() => navigate(back)} onSaved={() => {
