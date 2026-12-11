@@ -57,10 +57,10 @@ function ListFooter({ loading, error, done, empty, count, onMore, onRetry, what 
 // ---- 出品した商品（モノ・スキルの切り替え） ----
 export type MineTab = "goods" | "skills";
 
-export function MyListingsPage({ tab, onTab, reloadKey, signedIn, onOpen, onEdit, onWithdraw, onSell, onOpenSkill, onEditSkill, onSellSkill }: {
+export function MyListingsPage({ tab, onTab, reloadKey, signedIn, onOpen, onEdit, onWithdraw, onSell, onOpenSkill, onEditSkill, onSellSkill, onWithdrawSkill }: {
   tab: MineTab; onTab: (tab: MineTab) => void; reloadKey: number; signedIn: boolean;
   onOpen: (product: Product) => void; onEdit: (product: Product) => void; onWithdraw: (product: Product) => void; onSell: () => void;
-  onOpenSkill: (id: number) => void; onEditSkill: (id: number) => void; onSellSkill: () => void;
+  onOpenSkill: (id: number) => void; onEditSkill: (id: number) => void; onSellSkill: () => void; onWithdrawSkill: (id: number, title: string) => void;
 }) {
   return (
     <section aria-labelledby="my-products-title">
@@ -72,7 +72,7 @@ export function MyListingsPage({ tab, onTab, reloadKey, signedIn, onOpen, onEdit
       <div id="mine-panel" role="tabpanel" aria-labelledby={tab === "goods" ? "mine-tab-goods" : "mine-tab-skills"}>
         {tab === "goods"
           ? <MyGoodsList reloadKey={reloadKey} onOpen={onOpen} onEdit={onEdit} onWithdraw={onWithdraw} onSell={onSell} />
-          : <MySkillsList reloadKey={reloadKey} signedIn={signedIn} onOpen={onOpenSkill} onEdit={onEditSkill} onSell={onSellSkill} />}
+          : <MySkillsList reloadKey={reloadKey} signedIn={signedIn} onOpen={onOpenSkill} onEdit={onEditSkill} onSell={onSellSkill} onWithdraw={onWithdrawSkill} />}
       </div>
     </section>
   );
@@ -101,7 +101,7 @@ function MyGoodsList({ reloadKey, onOpen, onEdit, onWithdraw, onSell }: {
           {p.status === "available"
             ? <span className="history-action-group">
                 <button className="history-action" onClick={() => onEdit(p)} aria-label={p.title + "を編集する"}>編集する</button>
-                <button className="history-action" onClick={() => onWithdraw(p)} aria-label={p.title + "を取り下げる"}>取り下げる</button>
+                <button className="history-action history-action-danger" onClick={() => onWithdraw(p)} aria-label={p.title + "を取り下げる"}>取り下げる</button>
               </span>
             : <span className="history-action-note">売り切れのため編集できません</span>}
         </li>
@@ -111,8 +111,8 @@ function MyGoodsList({ reloadKey, onOpen, onEdit, onWithdraw, onSell }: {
   </>;
 }
 
-function MySkillsList({ reloadKey, signedIn, onOpen, onEdit, onSell }: {
-  reloadKey: number; signedIn: boolean; onOpen: (id: number) => void; onEdit: (id: number) => void; onSell: () => void;
+function MySkillsList({ reloadKey, signedIn, onOpen, onEdit, onSell, onWithdraw }: {
+  reloadKey: number; signedIn: boolean; onOpen: (id: number) => void; onEdit: (id: number) => void; onSell: () => void; onWithdraw: (id: number, title: string) => void;
 }) {
   const page = usePaged(listMySkills, "mySkills", reloadKey);
   return <>
@@ -136,12 +136,18 @@ function MySkillsList({ reloadKey, signedIn, onOpen, onEdit, onSell }: {
                 </span>
               </span>
             </button>
-            {s.has_active_requests
-              ? <span className="history-action-group">
-                  <button className="history-action" disabled aria-describedby={reasonId}>編集する</button>
-                  <span className="history-action-note" id={reasonId}>進行中の依頼があるため編集できません</span>
-                </span>
-              : <button className="history-action" onClick={() => onEdit(s.id)} aria-label={s.title + "を編集する"}>編集する</button>}
+            <span className="history-action-group">
+              {s.has_active_requests
+                ? <>
+                    <button className="history-action" disabled aria-describedby={reasonId}>編集する</button>
+                    <button className="history-action history-action-danger" disabled aria-describedby={reasonId}>取り下げる</button>
+                    <span className="history-action-note" id={reasonId}>進行中の依頼があるため編集・取り下げできません</span>
+                  </>
+                : <>
+                    <button className="history-action" onClick={() => onEdit(s.id)} aria-label={s.title + "を編集する"}>編集する</button>
+                    <button className="history-action history-action-danger" onClick={() => onWithdraw(s.id, s.title)} aria-label={s.title + "を取り下げる"}>取り下げる</button>
+                  </>}
+            </span>
           </li>
         );
       })}
