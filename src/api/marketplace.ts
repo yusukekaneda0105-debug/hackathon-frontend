@@ -2,7 +2,9 @@ import { apiRequest } from "./client";
 import type { DeliveryMethod } from "./trades";
 export type Condition="like_new"|"good"|"fair";
 export type ProductStatus="available"|"sold";
-export type Product={id:number;seller_uid:string;title:string;description:string;category:string;brand:string|null;condition:Condition;price_yen:number;image_url:string|null;
+export type Product={id:number;seller_uid:string;
+  /** サーバーが設定する公開範囲。開発者の出品は is_global=true（全大学向け） */
+  university_id?:number|null;is_global?:boolean;title:string;description:string;category:string;brand:string|null;condition:Condition;price_yen:number;image_url:string|null;
   /** 出品者が対応する受け取り方法（API契約: 1〜3件、重複なし）。古いAPIの応答では欠けることがある */
   delivery_methods?:DeliveryMethod[];status:ProductStatus;created_at:string;updated_at:string};
 export type ProductCreate={title:string;description:string;category:string;brand?:string|null;condition:Condition;price_yen:number;image_url?:string|null;delivery_methods:DeliveryMethod[]};
@@ -10,12 +12,12 @@ export type PriceEstimateInput={title:string;category:string;brand?:string|null;
 export type PriceEstimate={estimated_price_yen:number;range_low_yen:number;range_high_yen:number;model_version:string;category_seen:boolean};
 export type SimilarProducts={product_id:number;method:"cluster"|"category_fallback"|"none";model_version:string|null;items:Product[]};
 // Cloud Run のスケールダウン後の起動時間を考慮し、一覧取得は30秒まで待つ。
-export function listProducts(signal?:AbortSignal){return apiRequest<Product[]>("/api/v1/products?limit=100",{signal,timeoutMs:30000});}
-export function getProduct(id:number,signal?:AbortSignal){return apiRequest<Product>("/api/v1/products/"+id,{signal});}
+export function listProducts(signal?:AbortSignal){return apiRequest<Product[]>("/api/v1/products?limit=100",{signal,auth:true,timeoutMs:30000});}
+export function getProduct(id:number,signal?:AbortSignal){return apiRequest<Product>("/api/v1/products/"+id,{signal,auth:true});}
 export function createProduct(body:ProductCreate){return apiRequest<Product>("/api/v1/products",{method:"POST",body,auth:true});}
 // 即時購入（POST /products/{id}/purchase）は廃止。購入は api/trades.ts の購入依頼を使う。
 export function estimatePrice(body:PriceEstimateInput,signal?:AbortSignal){return apiRequest<PriceEstimate>("/api/v1/ml/price-estimate",{method:"POST",body,signal});}
-export function getSimilarProducts(id:number,signal?:AbortSignal){return apiRequest<SimilarProducts>("/api/v1/ml/similar-products?product_id="+id+"&limit=6",{signal});}
+export function getSimilarProducts(id:number,signal?:AbortSignal){return apiRequest<SimilarProducts>("/api/v1/ml/similar-products?product_id="+id+"&limit=6",{signal,auth:true});}
 export type DescriptionGenerateInput={title:string;category:string;condition:Condition;brand?:string|null;notes?:string|null};
 export type GeneratedDescription={description:string;model:string};
 export function generateDescription(body:DescriptionGenerateInput){return apiRequest<GeneratedDescription>("/api/v1/ai/generate-description",{method:"POST",body,auth:true,timeoutMs:45000});}

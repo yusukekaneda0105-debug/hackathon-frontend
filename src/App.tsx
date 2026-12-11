@@ -16,6 +16,8 @@ import TradesPage, { type TradeKind, type TradeSide } from "./components/trades/
 import { GoodsTradePage, SkillTradePage } from "./components/trades/TradeDetailPage";
 import SkillCard from "./components/skills/SkillCard";
 import { useNotifications } from "./hooks/useNotifications";
+import { audienceText, campusReady, scopeText, useCampus } from "./hooks/useCampus";
+import { UniversitySelectPage, WelcomePanel } from "./components/campus/CampusPages";
 import { useAuthUser } from "./hooks/useAuthUser";
 import { authErrorMessage, missingFirebaseEnv, signOutCurrentUser } from "./firebase/emailAuth";
 import { apiErrorMessage, isAbortError } from "./api/client";
@@ -93,43 +95,47 @@ export default function App() {
   const [favoritesKey, setFavoritesKey] = useState(0);
   const [skillFavorites, setSkillFavorites] = useState<FavoritesState<Skill>>({ state: "off" });
   const [skillFavoriteBusy, setSkillFavoriteBusy] = useState<number[]>([]);
+  // 大学選択と開発者権限（API の値だけを使う）。選択前は一覧・出品・取引を使えない
+  const { campus, retry: retryCampus, update: updateCampus } = useCampus(status === "signedIn", uid);
+  const ready = status === "signedIn" && campusReady(campus);
   // 取引通知（画面の切り替え・操作のあとにも取り直す）
-  const notes = useNotifications(status === "signedIn", `${uid}|${routeHash(route)}|${reloadKey}`);
+  const notes = useNotifications(ready, `${uid}|${routeHash(route)}|${reloadKey}`);
 
   const inSkills = SKILL_ROUTES.includes(route.name);
   const reload = useCallback(() => setReloadKey((k) => k + 1), []);
 
-  // 商品一覧
+  // 商品一覧（ログインして大学を選んだあとだけ。未ログインは 401、未選択は 403 になるため呼ばない）
   useEffect(() => {
+    if (!ready) { setProducts({ state: "loading" }); return; }
     const c = new AbortController();
     setProducts((s) => (s.state === "ready" ? s : { state: "loading" }));
     listProducts(c.signal)
       .then((items) => setProducts({ state: "ready", items }))
       .catch((e) => { if (!isAbortError(e)) setProducts({ state: "error", message: apiErrorMessage(e, "load") }); });
     return () => c.abort();
-  }, [reloadKey]);
+  }, [reloadKey, ready]);
 
   // お気に入り（ログイン中だけ）
   useEffect(() => {
-    if (status !== "signedIn") { setFavorites({ state: "off" }); return; }
+    if (!ready) { setFavorites({ state: "off" }); return; }
     const c = new AbortController();
     setFavorites({ state: "loading" });
     listFavorites(c.signal)
       .then((items) => setFavorites({ state: "ready", items }))
       .catch((e) => { if (!isAbortError(e)) setFavorites({ state: "error", message: apiErrorMessage(e, "favorite") }); });
     return () => c.abort();
-  }, [status, uid, favoritesKey]);
+  }, [ready, uid, favoritesKey]);
 
   // お気に入りのスキル（ログイン中だけ）
   useEffect(() => {
-    if (status !== "signedIn") { setSkillFavorites({ state: "off" }); return; }
+    if (!ready) { setSkillFavorites({ state: "off" }); return; }
     const c = new AbortController();
     setSkillFavorites({ state: "loading" });
     listFavoriteSkills(c.signal)
       .then((items) => setSkillFavorites({ state: "ready", items }))
       .catch((e) => { if (!isAbortError(e)) setSkillFavorites({ state: "error", message: apiErrorMessage(e, "favorite") }); });
     return () => c.abort();
-  }, [status, uid, favoritesKey]);
+  }, [ready, uid, favoritesKey]);
 
   // ブラウザの戻る・進む
   useEffect(() => {
@@ -314,9 +320,24 @@ export default function App() {
     if (LOGIN_ROUTES.includes(route.name) && status !== "signedIn") {
       return <div className="list-status" role="status">{status === "loading" ? "ログイン状態を確認しています…" : "この画面を使うにはログインしてください。"}</div>;
     }
+    // 一覧・詳細はログインが必要（API が 401 を返す）。未ログインでは案内を表示する
+    if (status === "signedOut") return <WelcomePanel onLogin={() => openAuth("login")} onSignup={() => openAuth("signup")} />;
+    if (status === "loading") return <div className="list-status" role="status">ログイン状態を確認しています…</div>;
+    if (status !== "signedIn") return <div className="list-status error" role="alert"><strong>ログイン機能を利用できません</strong><span>{status === "unconfigured" ? "Firebase の設定が完了していません。" : "認証の確認中にエラーが発生しました。ページを読み込み直してください。"}</span></div>;
+    {
+      if (campus.state === "loading" || campus.state === "off") return <div className="list-status" role="status">利用する大学を確認しています…</div>;
+      if (campus.state === "error") return <div className="list-status error" role="alert">
+        <strong>大学の選択状況を確認できませんでした</strong><span>{campus.message}</span>
+        <button className="header-link" onClick={retryCampus}>再読み込み</button>
+      </div>;
+      // 大学を選ぶまでは、どの画面を開いても大学選択を表示する
+      if (campus.profile.selection_required) return <UniversitySelectPage universities={campus.universities} onSelected={(p) => {
+        updateCampus(p); setNotice({ kind: "success", text: "大学を設定しました。" });
+      }} />;
+    }
     switch (route.name) {
       case "sell":
-        return <ListingDialog onClose={() => navigate({ name: "home" })} onSaved={(p) => {
+        return <ListingDialog audience={audienceText(campus)} onClose={() => navigate({ name: "home" })} onSaved={(p) => {
           navigate({ name: "home" }); setNotice({ kind: "success", text: "出品しました。" }); reload(); setSelected(p);
         }} />;
       case "edit":
@@ -332,14 +353,14 @@ export default function App() {
       case "purchases":
         return <MyPurchasesPage reloadKey={reloadKey} onOpenProduct={openProductById} />;
       case "account":
-        return <MyPage email={user?.email ?? null} onMine={() => navigate({ name: "mine" })} onPurchases={() => navigate({ name: "purchases" })} onTrades={() => navigate({ name: "trades", side: "sent", kind: "goods" })} />;
+        return <MyPage email={user?.email ?? null} scope={scopeText(campus)} onMine={() => navigate({ name: "mine" })} onPurchases={() => navigate({ name: "purchases" })} onTrades={() => navigate({ name: "trades", side: "sent", kind: "goods" })} />;
       case "trades":
         return <TradesPage side={route.side} kind={route.kind} reloadKey={reloadKey} notes={notes}
           onNavigate={(side, kind) => navigate({ name: "trades", side, kind })} onOpenTrade={(kind, id) => navigate({ name: "trade", kind, id })} />;
       case "trade": {
         const back = (kind: TradeKind) => (role: "buyer" | "seller" | null) => navigate({ name: "trades", side: role === "seller" ? "received" : "sent", kind });
         return route.kind === "goods"
-          ? <GoodsTradePage key={route.id} id={route.id} uid={uid} notes={notes} onBack={back("goods")} onOpenProduct={openProductById} onChanged={reload} />
+          ? <GoodsTradePage key={route.id} id={route.id} notes={notes} onBack={back("goods")} onOpenProduct={openProductById} onChanged={reload} />
           : <SkillTradePage key={route.id} id={route.id} uid={uid} notes={notes} onBack={back("skills")} onOpenSkill={(id) => navigate({ name: "skill", id })} />;
       }
       case "buy":
@@ -444,7 +465,7 @@ export default function App() {
               )}
             </div>
             <SellMenu
-              disabled={status === "loading" || status === "unconfigured"}
+              disabled={status === "loading" || status === "unconfigured" || (status === "signedIn" && !ready)}
               onSellGoods={() => openLoggedIn({ name: "sell" })}
               onSellSkill={() => openLoggedIn({ name: "skillNew" })}
             />
@@ -461,11 +482,12 @@ export default function App() {
                 if (inSkills) { setSkillCategory(c); navigate({ name: "skills" }); } else { setProductCategory(c); navigate({ name: "home" }); }
               }}>{c}</button>
           ))}
-          {status === "signedIn" && <div className="my-links">
+          {ready && <div className="my-links">
             <button className={"category-link" + (route.name === "favorites" ? " selected" : "")} onClick={() => navigate({ name: "favorites" })}>お気に入り</button>
           </div>}
         </nav>
       </header>
+      {ready && <p className="scope-bar">{scopeText(campus)}</p>}
       {notice && <div className={"auth-notice " + notice.kind} role="status">{notice.text}</div>}
       <main className="market-main">{renderMain()}</main>
       <footer className="market-footer">

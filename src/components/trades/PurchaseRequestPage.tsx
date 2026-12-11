@@ -100,9 +100,9 @@ export default function PurchaseRequestPage({ productId, uid, onBack, onOpenTrad
         {header}
         <div className="checkout-done" role="status">
           <strong>出品者の承認を待っています。まだ購入は確定していません。</strong>
-          <span>出品者が希望の受け取り方法から1つを選んで承認すると、模擬購入が確定します。拒否された場合は購入されません。</span>
+          <span>出品者が承認したら、「取引中」から次の手続き（手渡しの日時調整・模擬決済など）を進めます。</span>
         </div>
-        <div className="checkout-card"><TradeDetail trade={created} role="buyer" /></div>
+        <div className="checkout-card"><TradeDetail trade={created} /></div>
         <div className="checkout-done-actions">
           <button className="market-signup" onClick={onOpenTrades}>取引中の画面を見る</button>
           <button className="market-login" onClick={onBack}>商品一覧へ戻る</button>
@@ -171,7 +171,7 @@ export default function PurchaseRequestPage({ productId, uid, onBack, onOpenTrad
             </dl>
           ))}
           <ul className="checkout-notes">
-            <li>依頼を送信しても、まだ購入は確定しません。出品者が承認すると確定します。</li>
+            <li>依頼を送信しても、まだ購入は確定しません。出品者が承認したあと、あなたが模擬決済をします。</li>
             {methods.length > 1 && <li>支払い見込みは方法ごとの金額です。出品者が承認時に選んだ方法の金額になります。</li>}
             {wantsShipping && <li>通常配送の場合、追加料金は配送手数料200円です。</li>}
             <li>{SIMULATION_NOTE}</li>

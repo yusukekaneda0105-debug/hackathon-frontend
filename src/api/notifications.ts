@@ -2,7 +2,10 @@
 import { apiRequest } from "./client";
 
 export type NotificationKind = "product" | "skill";
-export type NotificationEvent = "requested" | "accepted" | "rejected" | "cancelled" | "completed" | "mock_in_transit" | "mock_delivered";
+export type NotificationEvent =
+  | "requested" | "accepted" | "rejected" | "cancelled" | "completed"
+  | "mock_label_created" | "mock_in_transit" | "mock_delivered"
+  | "message" | "meetup_selected" | "meetup_agreed" | "paid" | "box_deposited";
 
 export type TradeNotification = {
   id: number;
