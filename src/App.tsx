@@ -15,7 +15,7 @@ import SkillRequests from "./components/skills/SkillRequests";
 import { useAuthUser } from "./hooks/useAuthUser";
 import { authErrorMessage, missingFirebaseEnv, signOutCurrentUser } from "./firebase/emailAuth";
 import { apiErrorMessage, isAbortError } from "./api/client";
-import { getSkill, type Skill } from "./api/skills";
+import { getSkill, withdrawSkill, type Skill } from "./api/skills";
 import { addFavorite, getProduct, listFavorites, listProducts, removeFavorite, withdrawProduct, type Product } from "./api/marketplace";
 
 // ---- 画面の切り替え（URL の # 以降で表す。再読み込みしても同じ画面に戻れる） ----
@@ -164,6 +164,18 @@ export default function App() {
     }
   }
 
+  async function withdrawSkillListing(id: number, title: string) {
+    const confirmed = window.confirm(`「${title}」を取り下げますか？\\n取り下げ後はスキル一覧と出品一覧から非表示になります。`);
+    if (!confirmed) return;
+    try {
+      await withdrawSkill(id);
+      setNotice({ kind: "success", text: "スキルを取り下げました。" });
+      reload();
+    } catch (error) {
+      setNotice({ kind: "error", text: apiErrorMessage(error, "skillWithdraw") });
+    }
+  }
+
   async function signOut() {
     setSigningOut(true);
     try {
@@ -254,7 +266,7 @@ export default function App() {
         return <MyListingsPage tab={route.tab === "skills" ? "skills" : "goods"} onTab={(t) => navigate(t === "skills" ? { name: "mine", tab: "skills" } : { name: "mine" })}
           reloadKey={reloadKey} signedIn={status === "signedIn"}
           onOpen={setSelected} onEdit={(p) => navigate({ name: "edit", id: p.id })} onWithdraw={withdrawListing} onSell={() => navigate({ name: "sell" })}
-          onOpenSkill={(id) => navigate({ name: "skill", id })} onSellSkill={() => navigate({ name: "skillNew" })}
+          onOpenSkill={(id) => navigate({ name: "skill", id })} onSellSkill={() => navigate({ name: "skillNew" })} onWithdrawSkill={withdrawSkillListing}
           onEditSkill={(id) => { setSkillEditReturn({ name: "mine", tab: "skills" }); navigate({ name: "skillEdit", id }); }} />;
       case "purchases":
         return <MyPurchasesPage reloadKey={reloadKey} onOpenProduct={openProductById} />;
@@ -378,7 +390,7 @@ export default function App() {
       </footer>
       {selected && <ProductDetailModal initial={selected} authStatus={status} currentUid={uid} onClose={() => setSelected(null)}
         onRequireLogin={() => openAuth("login")} onOpenProduct={setSelected} onProductChanged={reload}
-        favorite={favoriteFor(selected)} onEdit={(p) => navigate({ name: "edit", id: p.id })} />}
+        favorite={favoriteFor(selected)} onEdit={(p) => navigate({ name: "edit", id: p.id })} onWithdraw={withdrawListing} />}
       {authMode && <AuthDialog initialMode={authMode} onClose={() => setAuthMode(null)} onSuccess={(m) => { setAuthMode(null); setNotice({ kind: "success", text: m }); }} />}
     </div>
   );
