@@ -101,7 +101,7 @@ function MyGoodsList({ reloadKey, onOpen, onEdit, onWithdraw, onSell }: {
           {p.status === "available"
             ? <span className="history-action-group">
                 <button className="history-action" onClick={() => onEdit(p)} aria-label={p.title + "を編集する"}>編集する</button>
-                <button className="history-action" onClick={() => onWithdraw(p)} aria-label={p.title + "を取り下げる"}>取り下げる</button>
+                <button className="history-action history-action-danger" onClick={() => onWithdraw(p)} aria-label={p.title + "を取り下げる"}>取り下げる</button>
               </span>
             : <span className="history-action-note">売り切れのため編集できません</span>}
         </li>
