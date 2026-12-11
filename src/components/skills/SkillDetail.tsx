@@ -17,11 +17,13 @@ type Props = {
   onEdit: (skill: Skill) => void;
   /** 自分以外の出品で、お気に入り API が使えるときだけ返す */
   favoriteFor: (skill: Skill) => FavoriteControl | undefined;
+  /** 自分の出品を取り下げる */
+  onWithdraw: (skill: Skill) => void;
 };
 type Load = { state: "loading" } | { state: "ready"; skill: Skill } | { state: "error"; message: string };
 type Send = { step: "idle" } | { step: "sending" } | { step: "done" } | { step: "error"; message: string };
 
-export default function SkillDetail({ id, authStatus, currentUid, onBack, onRequireLogin, onOpenRequests, onEdit, favoriteFor }: Props) {
+export default function SkillDetail({ id, authStatus, currentUid, onBack, onRequireLogin, onOpenRequests, onEdit, favoriteFor, onWithdraw }: Props) {
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [message, setMessage] = useState("");
   const [send, setSend] = useState<Send>({ step: "idle" });
@@ -71,6 +73,7 @@ export default function SkillDetail({ id, authStatus, currentUid, onBack, onRequ
       return <>
         <button className="modal-primary" disabled>あなたの出品です</button>
         <button className="header-link" onClick={() => onEdit(skill)}>このスキルを編集する</button>
+        <button type="button" className="modal-secondary modal-danger own-withdraw" onClick={() => onWithdraw(skill)}>取り下げる</button>
       </>;
     }
     const busy = send.step === "sending";
