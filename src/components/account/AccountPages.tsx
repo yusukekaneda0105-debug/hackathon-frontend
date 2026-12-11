@@ -57,9 +57,9 @@ function ListFooter({ loading, error, done, empty, count, onMore, onRetry, what 
 // ---- 出品した商品（モノ・スキルの切り替え） ----
 export type MineTab = "goods" | "skills";
 
-export function MyListingsPage({ tab, onTab, reloadKey, signedIn, onOpen, onEdit, onSell, onOpenSkill, onEditSkill, onSellSkill }: {
+export function MyListingsPage({ tab, onTab, reloadKey, signedIn, onOpen, onEdit, onWithdraw, onSell, onOpenSkill, onEditSkill, onSellSkill }: {
   tab: MineTab; onTab: (tab: MineTab) => void; reloadKey: number; signedIn: boolean;
-  onOpen: (product: Product) => void; onEdit: (product: Product) => void; onSell: () => void;
+  onOpen: (product: Product) => void; onEdit: (product: Product) => void; onWithdraw: (product: Product) => void; onSell: () => void;
   onOpenSkill: (id: number) => void; onEditSkill: (id: number) => void; onSellSkill: () => void;
 }) {
   return (
@@ -71,15 +71,15 @@ export function MyListingsPage({ tab, onTab, reloadKey, signedIn, onOpen, onEdit
       </div>
       <div id="mine-panel" role="tabpanel" aria-labelledby={tab === "goods" ? "mine-tab-goods" : "mine-tab-skills"}>
         {tab === "goods"
-          ? <MyGoodsList reloadKey={reloadKey} onOpen={onOpen} onEdit={onEdit} onSell={onSell} />
+          ? <MyGoodsList reloadKey={reloadKey} onOpen={onOpen} onEdit={onEdit} onWithdraw={onWithdraw} onSell={onSell} />
           : <MySkillsList reloadKey={reloadKey} signedIn={signedIn} onOpen={onOpenSkill} onEdit={onEditSkill} onSell={onSellSkill} />}
       </div>
     </section>
   );
 }
 
-function MyGoodsList({ reloadKey, onOpen, onEdit, onSell }: {
-  reloadKey: number; onOpen: (product: Product) => void; onEdit: (product: Product) => void; onSell: () => void;
+function MyGoodsList({ reloadKey, onOpen, onEdit, onWithdraw, onSell }: {
+  reloadKey: number; onOpen: (product: Product) => void; onEdit: (product: Product) => void; onWithdraw: (product: Product) => void; onSell: () => void;
 }) {
   const page = usePaged(listMyProducts, "myProducts", reloadKey);
   return <>
@@ -99,7 +99,10 @@ function MyGoodsList({ reloadKey, onOpen, onEdit, onSell }: {
             </span>
           </button>
           {p.status === "available"
-            ? <button className="history-action" onClick={() => onEdit(p)} aria-label={p.title + "を編集する"}>編集する</button>
+            ? <span className="history-action-group">
+                <button className="history-action" onClick={() => onEdit(p)} aria-label={p.title + "を編集する"}>編集する</button>
+                <button className="history-action" onClick={() => onWithdraw(p)} aria-label={p.title + "を取り下げる"}>取り下げる</button>
+              </span>
             : <span className="history-action-note">売り切れのため編集できません</span>}
         </li>
       ))}
