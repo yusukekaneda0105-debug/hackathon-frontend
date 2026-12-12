@@ -1,7 +1,7 @@
-import { FormEvent, useEffect, useState } from "react";
-import { apiErrorMessage } from "../../api/client";
+import { FormEvent, useEffect, useRef, useState } from "react";
+import { ApiError, apiErrorMessage } from "../../api/client";
 import {
-  createProduct, estimatePrice, generateDescription, updateProduct,
+  checkListingHazard, createProduct, estimatePrice, generateDescription, updateProduct,
   type Condition, type PriceEstimate, type Product, type ProductUpdate,
 } from "../../api/marketplace";
 import { CATEGORIES, CONDITION_LABELS, DELIVERY_METHOD_LABELS, METHOD_FEES, normalizePrice, yen } from "./display";
@@ -18,8 +18,17 @@ type Props = {
 };
 type Estimate = { state: "idle" } | { state: "loading" } | { state: "ready"; data: PriceEstimate; key: string } | { state: "error"; message: string };
 type Description = { state: "idle" } | { state: "loading" } | { state: "ready"; key: string; model: string } | { state: "error"; message: string };
+/** 危険物チェックの結果。警告は BE が status="warning" を返したときだけ持つ（key は判定した商品名・説明文） */
+type Hazard = { state: "idle" } | { state: "warning"; key: string; reason: string } | { state: "failed"; key: string; message: string };
 
 const MAX_PRICE = 2147483647;
+
+/** 危険物チェックの失敗（API契約: 401 は認証、422 は入力、503・タイムアウト等はチェック不可）。危険物の警告とは別に、出品を止めない文言にする */
+function hazardErrorText(e: unknown) {
+  if (e instanceof ApiError && (e.kind === "auth" || e.status === 401)) return "ログインを確認できなかったため、危険物チェックを実行できませんでした。出品はこのまま続けられます。";
+  if (e instanceof ApiError && e.status === 422) return "商品名と商品説明の入力内容を確認してください。危険物チェックを実行できませんでした。";
+  return "危険物チェックを実行できませんでした。出品はこのまま続けられます。";
+}
 const MAX_PHOTO = 5 * 1024 * 1024;
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
@@ -40,11 +49,14 @@ export default function ListingDialog({ product, onClose, onSaved, audience }: P
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [estimate, setEstimate] = useState<Estimate>({ state: "idle" });
   const [descriptionState, setDescriptionState] = useState<Description>({ state: "idle" });
+  const [hazard, setHazard] = useState<Hazard>({ state: "idle" });
+  const hazardRun = useRef<{ key: string; controller: AbortController } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const estimateKey = [title.trim(), category, brand.trim(), condition].join("|");
   const descriptionKey = [title.trim(), category, brand.trim(), condition, notes.trim()].join("|");
+  const hazardKey = title.trim() + "\n" + description.trim();
   const normalizedPrice = normalizePrice(price);
   const priceLooksWrong = price.trim() !== "" && !/^\d+$/.test(normalizedPrice);
   const sold = product?.status === "sold";
@@ -68,6 +80,33 @@ export default function ListingDialog({ product, onClose, onSaved, audience }: P
     }
   }
 
+  // 危険物チェック：商品名・説明文の入力を終えたとき（欄から離れたとき）と、説明文の下書きを入れたときに BE へ確認する。
+  // 警告するかは BE の status だけで決め、FE では判定しない。エラーや判定不能を警告として扱わず、出品も止めない。
+  function checkHazard(rawTitle: string, rawDescription: string) {
+    const t = rawTitle.trim();
+    const d = rawDescription.trim();
+    const key = t + "\n" + d;
+    // API契約の入力範囲（商品名1〜120文字・説明1〜4,000文字）を満たすときだけ送る
+    if (locked || !t || !d || t.length > 120 || d.length > 4000) return;
+    if (hazardRun.current?.key === key) return;
+    hazardRun.current?.controller.abort();
+    const controller = new AbortController();
+    hazardRun.current = { key, controller };
+    setHazard({ state: "idle" });
+    checkListingHazard({ title: t, description: d }, controller.signal)
+      .then((r) => {
+        if (controller.signal.aborted) return;
+        setHazard(r.status === "warning" && r.warning?.reason ? { state: "warning", key, reason: r.warning.reason } : { state: "idle" });
+      })
+      .catch((e) => {
+        if (controller.signal.aborted) return;
+        // 次に同じ入力で欄から離れたときに再確認できるようにする
+        hazardRun.current = null;
+        setHazard({ state: "failed", key, message: hazardErrorText(e) });
+      });
+  }
+  useEffect(() => () => hazardRun.current?.controller.abort(), []);
+
   async function makeDescription() {
     if (!title.trim()) { setDescriptionState({ state: "error", message: "先に商品名を入力してください。" }); return; }
     setDescriptionState({ state: "loading" });
@@ -76,6 +115,7 @@ export default function ListingDialog({ product, onClose, onSaved, audience }: P
       const r = await generateDescription({ title: title.trim(), category, condition, brand: brand.trim() || null, notes: notes.trim() || null });
       setDescription(r.description);
       setDescriptionState({ state: "ready", key, model: r.model });
+      checkHazard(title, r.description);
     } catch (e) {
       setDescriptionState({ state: "error", message: apiErrorMessage(e, "generate") });
     }
@@ -154,7 +194,7 @@ export default function ListingDialog({ product, onClose, onSaved, audience }: P
           {(photo || keepImage) && !locked && <button className="photo-remove" type="button" onClick={() => { setPhoto(null); setKeepImage(null); }}>写真を削除</button>}
 
           <label className="listing-field"><span className="form-label">商品名</span>
-            <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} placeholder="例：統計学入門" disabled={locked} />
+            <input value={title} onChange={(e) => setTitle(e.target.value)} onBlur={() => checkHazard(title, description)} maxLength={120} placeholder="例：統計学入門" disabled={locked} />
           </label>
           <div className="form-row">
             <label className="listing-field"><span className="form-label">カテゴリ</span>
@@ -173,8 +213,11 @@ export default function ListingDialog({ product, onClose, onSaved, audience }: P
             <input value={brand} onChange={(e) => setBrand(e.target.value)} maxLength={80} placeholder="例：CASIO" disabled={locked} />
           </label>
           <label className="listing-field"><span className="form-label">商品説明</span>
-            <textarea value={description} onChange={(e) => setDescription(e.target.value)} maxLength={4000} rows={5} placeholder="商品の状態や付属品などを入力してください" disabled={locked} />
+            <textarea value={description} onChange={(e) => setDescription(e.target.value)} onBlur={() => checkHazard(title, description)} maxLength={4000} rows={5} placeholder="商品の状態や付属品などを入力してください" disabled={locked} />
           </label>
+          {/* 危険物の可能性を BE が検知したときだけ、BE の理由を赤字で示す（出品は続けられる）。今の入力に対する結果だけを出す */}
+          {hazard.state === "warning" && hazard.key === hazardKey && <p className="form-error" role="alert">{hazard.reason}</p>}
+          {hazard.state === "failed" && hazard.key === hazardKey && <small className="field-help">{hazard.message}</small>}
 
           <fieldset className="method-picker" disabled={locked}>
             <legend className="form-label">受け渡し方法 <small>複数選べます</small></legend>
