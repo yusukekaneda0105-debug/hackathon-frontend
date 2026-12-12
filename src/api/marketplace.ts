@@ -2,10 +2,10 @@ import { apiRequest } from "./client";
 import type { DeliveryMethod } from "./trades";
 export type Condition="like_new"|"good"|"fair";
 export type ProductStatus="available"|"sold";
-export type HazardWarning={code:string;reason:string};
+export type HazardWarning={code:"weapon_like_blade"|"damaged_battery"|"hazardous_material";reason:string};
 export type Product={id:number;seller_uid:string;
   /** サーバーが設定する公開範囲。開発者の出品は is_global=true（全大学向け） */
-  university_id?:number|null;is_global?:boolean;title:string;description:string;category:string;brand:string|null;condition:Condition;price_yen:number;image_url:string|null;hazard_warning?:HazardWarning|null;
+  university_id?:number|null;is_global?:boolean;title:string;description:string;category:string;brand:string|null;condition:Condition;price_yen:number;image_url:string|null;hazard_warning?:HazardWarning;
   /** 出品者が対応する受け取り方法（API契約: 1〜3件、重複なし）。古いAPIの応答では欠けることがある */
   delivery_methods?:DeliveryMethod[];status:ProductStatus;created_at:string;updated_at:string};
 export type ProductCreate={title:string;description:string;category:string;brand?:string|null;condition:Condition;price_yen:number;image_url?:string|null;delivery_methods:DeliveryMethod[]};
