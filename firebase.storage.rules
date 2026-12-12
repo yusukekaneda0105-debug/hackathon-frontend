@@ -8,5 +8,13 @@ service firebase.storage {
      && request.resource.size < 5 * 1024 * 1024
      && request.resource.contentType.matches('image/(jpeg|png|webp)');
   }
+  match /skill-photos/{uid}/{fileName} {
+   // スキル画像はログイン中のユーザーだけが閲覧できる（FE は getBlob で認証付き取得する）。
+   allow read: if request.auth != null;
+   // アップロードはログイン中の本人の UID のパスだけ。JPEG・PNG・WebP、5MB以下。
+   allow write: if request.auth != null && request.auth.uid == uid
+     && request.resource.size <= 5 * 1024 * 1024
+     && request.resource.contentType.matches('image/(jpeg|png|webp)');
+  }
  }
 }
