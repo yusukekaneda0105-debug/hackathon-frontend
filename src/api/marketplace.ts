@@ -21,6 +21,10 @@ export function getSimilarProducts(id:number,signal?:AbortSignal){return apiRequ
 export type DescriptionGenerateInput={title:string;category:string;condition:Condition;brand?:string|null;notes?:string|null};
 export type GeneratedDescription={description:string;model:string};
 export function generateDescription(body:DescriptionGenerateInput){return apiRequest<GeneratedDescription>("/api/v1/ai/generate-description",{method:"POST",body,auth:true,timeoutMs:45000});}
+/** 出品前の危険物チェック（API契約「出品前の危険物チェック」）。商品名と説明文だけを送る。警告は status="warning" のときだけ */
+export type HazardCheckInput={title:string;description:string};
+export type HazardCheck={status:"warning"|"no_warning"|"inconclusive";warning:{code:"weapon_like_blade"|"damaged_battery"|"hazardous_material";reason:string}|null};
+export function checkListingHazard(body:HazardCheckInput,signal?:AbortSignal){return apiRequest<HazardCheck>("/api/v1/ai/check-listing-hazard",{method:"POST",body,auth:true,signal,timeoutMs:20000});}
 
 // ---- 自分の出品の編集・お気に入り（API契約: PATCH /products/{id}, /me/favorites, PUT・DELETE /products/{id}/favorite） ----
 /** 変更した項目だけを送る。出品者かどうかはバックエンドが判定する。 */
