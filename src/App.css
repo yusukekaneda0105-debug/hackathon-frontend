@@ -555,3 +555,5 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .campus-page :focus-visible,.trade-page :focus-visible,.checkout-page :focus-visible{outline:3px solid #1a5fb4;outline-offset:2px}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important}}
 @media(max-width:720px){.campus-page{margin:12px 0;padding:16px}.meetup-status div{grid-template-columns:1fr;gap:2px}.step-nav li{min-width:64px;font-size:11px}.dm-list li{max-width:92%}.scope-bar{padding:6px 12px}}
+
+.catalog-hazard-warning{display:block;color:#b42318;font-size:.875rem;line-height:1.4;text-align:left;padding:4px 8px 0}
