@@ -285,7 +285,7 @@
 
 ### 実装状況と依存関係
 
-- 出品時の危険物チェックAPIと、保存済み警告を商品一覧・詳細APIで返すBE実装は、BEのDraft PR #11（`feat/persist-listing-hazard`）でレビュー中。商品カード表示を含むFEのDraft PR #19は、そのBE変更とマイグレーション `0009_product_hazard_warning` に依存する。
+- 出品時の危険物チェックAPIと、保存済み警告を商品一覧・詳細APIで返すBE実装は、BE PR #11（`feat/persist-listing-hazard`）は `5aa7312` でmainにマージ済み。商品カード表示を含むFEのDraft PR #19は、マージ済みBEの本番反映とマイグレーション `0009_product_hazard_warning` に依存する。
 - FEのカード表示は、`hazard_warning` がある場合だけ理由を表示する実装。実BE応答を使ったFE・BEの接続確認は未実施。
 - 以前の画面確認は一時的なブラウザー応答による表示確認であり、実Gemini判定や保存済み警告のエンドツーエンド確認ではない。
 - BEの小規模GRU評価はオフライン実験で、Re:Campusのユーザー別推薦には接続していない。
