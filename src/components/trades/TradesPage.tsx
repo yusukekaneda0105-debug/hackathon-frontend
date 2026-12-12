@@ -8,7 +8,7 @@ import type { Notifications } from "../../hooks/useNotifications";
 import { ListFooter, Thumb } from "../account/AccountPages";
 import { formatDate, usePaged } from "../account/paging";
 import { CountBadge } from "../marketplace/MenuButton";
-import { DELIVERY_METHOD_LABELS, notificationText, REQUEST_STATUS_LABELS, skillPrice, tradeBadge, yen } from "../marketplace/display";
+import { DELIVERY_METHOD_LABELS, needsMyAction, notificationText, REQUEST_STATUS_LABELS, skillPrice, tradeStatusLabel, yen } from "../marketplace/display";
 import { SIMULATION_NOTE } from "./TradeDetail";
 
 export type TradeSide = "sent" | "received";
@@ -101,6 +101,7 @@ function GoodsList({ role, filter, reloadKey, notes, onOpen }: ListProps) {
     {page.items.length > 0 && <ul className="trade-cards">
       {page.items.map((t) => {
         const unread = notes.isUnread("product", t.id);
+        const mine = needsMyAction(t);
         return (
           <li key={t.id}>
             <button className={"trade-card" + (unread ? " unread" : "")} onClick={() => onOpen(t.id)}>
@@ -111,10 +112,11 @@ function GoodsList({ role, filter, reloadKey, notes, onOpen }: ListProps) {
                   {unread && <span className="new-chip">新着</span>}
                 </span>
                 <span className="history-meta">¥{yen(t.price_yen)}・依頼日 {formatDate(t.created_at)}{t.completed_at ? `・完了日 ${formatDate(t.completed_at)}` : ""}</span>
-                <span className="history-meta">{t.selected_method ? `受け取り：${DELIVERY_METHOD_LABELS[t.selected_method]}` : `希望：${t.requested_methods.map((m) => DELIVERY_METHOD_LABELS[m]).join("・")}`}</span>
+                <span className="history-meta">{t.selected_method ? `${role === "seller" ? "受け渡し" : "受け取り"}：${DELIVERY_METHOD_LABELS[t.selected_method]}` : `希望：${t.requested_methods.map((m) => DELIVERY_METHOD_LABELS[m]).join("・")}`}</span>
               </span>
               <span className="trade-card-side">
-                <span className={"request-status trade-" + (t.fulfillment_status ?? t.status)}>{tradeBadge(t, role)}</span>
+                <span className={"request-status " + (mine ? "trade-mine" : "trade-" + (t.fulfillment_status ?? t.status))}>{tradeStatusLabel(t, t.viewer_role)}</span>
+                {mine && <span className="action-chip">あなたの操作が必要</span>}
                 <span className="trade-card-open">開く ›</span>
               </span>
             </button>

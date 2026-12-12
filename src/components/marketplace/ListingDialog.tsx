@@ -12,6 +12,8 @@ type Props = {
   /** 渡したときは「自分の出品の編集」になる */
   product?: Product;
   onClose: () => void;
+  /** 出品が表示される範囲の説明（API の大学選択・開発者権限から作る） */
+  audience?: string | null;
   onSaved: (product: Product) => void;
 };
 type Estimate = { state: "idle" } | { state: "loading" } | { state: "ready"; data: PriceEstimate; key: string } | { state: "error"; message: string };
@@ -21,7 +23,7 @@ const MAX_PRICE = 2147483647;
 const MAX_PHOTO = 5 * 1024 * 1024;
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
-export default function ListingDialog({ product, onClose, onSaved }: Props) {
+export default function ListingDialog({ product, onClose, onSaved, audience }: Props) {
   const editing = !!product;
   const [title, setTitle] = useState(product?.title ?? "");
   const [description, setDescription] = useState(product?.description ?? "");
@@ -93,7 +95,7 @@ export default function ListingDialog({ product, onClose, onSaved }: Props) {
     if (!description.trim()) return "商品説明を入力してください。";
     if (description.trim().length > 4000) return "説明は4000文字以内にしてください。";
     if (brand.trim().length > 80) return "ブランドは80文字以内にしてください。";
-    if (methods.length === 0) return "受け取り方法を1つ以上選んでください。";
+    if (methods.length === 0) return "受け渡し方法を1つ以上選んでください。";
     if (!/^\d+$/.test(normalizedPrice) || Number(normalizedPrice) < 1 || Number(normalizedPrice) > MAX_PRICE) return "販売価格は1円以上の整数で入力してください。";
     return null;
   }
@@ -108,7 +110,7 @@ export default function ListingDialog({ product, onClose, onSaved }: Props) {
     setError(null);
     try {
       const image_url = photo ? await uploadProductPhoto(photo) : keepImage;
-      // 受け取り方法は選択肢の順にそろえて送る
+      // 受け渡し方法は選択肢の順にそろえて送る
       const delivery_methods = DELIVERY_METHODS.filter((m) => methods.includes(m));
       const fields = { title: title.trim(), description: description.trim(), category, brand: brand.trim() || null, condition, price_yen: Number(normalizedPrice), image_url };
       if (product) {
@@ -175,7 +177,7 @@ export default function ListingDialog({ product, onClose, onSaved }: Props) {
           </label>
 
           <fieldset className="method-picker" disabled={locked}>
-            <legend className="form-label">受け取り方法 <small>複数選べます</small></legend>
+            <legend className="form-label">受け渡し方法 <small>複数選べます</small></legend>
             {DELIVERY_METHODS.map((m) => (
               <label key={m} className="method-option">
                 <input type="checkbox" checked={methods.includes(m)}
@@ -185,6 +187,7 @@ export default function ListingDialog({ product, onClose, onSaved }: Props) {
               </label>
             ))}
             <small className="method-note">販売手数料として価格の10%が受取額から差し引かれます。購入者が希望した方法から、承認時に1つを選びます。配送・決済・送金はすべて模擬で、実際には行われません。</small>
+            {audience && !product && <small className="method-note">{audience}</small>}
           </fieldset>
 
           <section className="listing-ai-box">

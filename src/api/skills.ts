@@ -11,6 +11,9 @@ export type SkillStatus = "active" | "paused" | "closed";
 export type Skill = {
   id: number;
   seller_uid: string;
+  /** サーバーが設定する公開範囲。開発者の出品は is_global=true（全大学向け） */
+  university_id?: number | null;
+  is_global?: boolean;
   title: string;
   description: string;
   category: string;
@@ -59,10 +62,10 @@ export type SkillRequest = {
 };
 
 export function listSkills(signal?: AbortSignal) {
-  return apiRequest<Skill[]>("/api/v1/skills", { signal, timeoutMs: 30000 });
+  return apiRequest<Skill[]>("/api/v1/skills", { signal, auth: true, timeoutMs: 30000 });
 }
 export function getSkill(id: number, signal?: AbortSignal) {
-  return apiRequest<Skill>("/api/v1/skills/" + id, { signal });
+  return apiRequest<Skill>("/api/v1/skills/" + id, { signal, auth: true });
 }
 export function createSkill(body: SkillCreate) {
   return apiRequest<Skill>("/api/v1/skills", { method: "POST", body, auth: true });

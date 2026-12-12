@@ -10,23 +10,23 @@ export const DELIVERY_METHODS: DeliveryMethod[] = ["campus_meetup", "campus_box"
 export type TradeStatus = "pending" | "purchased" | "rejected" | "cancelled";
 export type SettlementStatus = "estimated" | "mock_settled" | "none";
 export type MockShippingStatus = "mock_label_created" | "mock_in_transit" | "mock_delivered";
-/** 購入確定後の受け取りの進み具合（API契約「承認・取消・模擬配送」の表） */
-export type FulfillmentStatus = "awaiting_campus_meetup" | "awaiting_campus_box" | "awaiting_shipping" | "awaiting_shipping_receipt" | "completed";
+/** 承認後の進み具合。FE はこの値で操作を切り替える（API契約「モノの取引」の表） */
+export type FulfillmentStatus =
+  | "awaiting_meetup_agreement" | "awaiting_payment" | "awaiting_campus_meetup"
+  | "awaiting_box_deposit" | "awaiting_campus_box"
+  | "awaiting_shipping" | "awaiting_shipping_receipt" | "completed";
 
 export type ShippingDestination = { postal_code: string; address_line: string };
 
-/** 受け取り方法ごとの金額内訳（見込額・模擬精算額で同じ形） */
-export type Fees = {
-  method: DeliveryMethod;
-  sales_fee_yen: number;
-  buyer_delivery_fee_yen: number;
-  buyer_total_yen: number;
-  seller_box_fee_yen: number;
-  seller_shipping_cost_yen: number;
-  seller_proceeds_yen: number;
-};
+/** 金額は閲覧者別に返る。購入者には購入者負担分、出品者には出品者負担分だけ（相手側のキーは省略される） */
+export type BuyerFees = { method: DeliveryMethod; buyer_delivery_fee_yen: number; buyer_total_yen: number };
+export type SellerFees = { method: DeliveryMethod; sales_fee_yen: number; seller_box_fee_yen: number; seller_shipping_cost_yen: number; seller_proceeds_yen: number };
 
-export type Trade = {
+/** 手渡しの選択。両者の point_id と slot_id が完全一致したときだけ agreed */
+export type MeetupChoice = { point_id: number; slot_id: string; starts_at_jst: string };
+export type MeetupState = { status: "unselected" | "one_selected" | "mismatch" | "agreed"; buyer: MeetupChoice | null; seller: MeetupChoice | null };
+
+type TradeBase = {
   id: number;
   product_id: number;
   product: { id: number; title: string; image_url: string | null };
@@ -39,20 +39,31 @@ export type Trade = {
   price_yen: number;
   simulation: true;
   settlement_status: SettlementStatus;
-  /** 承認前（pending）だけ、希望した方法ごとの見込額が入る */
-  estimates: Fees[];
-  /** 承認後の模擬精算額 */
-  settlement: Fees | null;
   shipping_destination: ShippingDestination | null;
-  quoted_shipping_yen: number | null;
-  confirmed_shipping_yen: number | null;
   mock_tracking_number: string | null;
   shipping_status: MockShippingStatus | null;
   fulfillment_status: FulfillmentStatus | null;
   completed_at: string | null;
+  approved_at: string | null;
+  paid_at: string | null;
+  box_deposited_at: string | null;
+  /** 模擬決済後〜完了まで商品が予約中 */
+  reserved: boolean;
+  /** 手渡しで承認されたあとだけ入る */
+  meetup: MeetupState | null;
+  /** 出品の大学。手渡しの地点はこの大学のものを使う。未割当の出品は null（手渡しで承認できない） */
+  listing_university_id: number | null;
   created_at: string;
   updated_at: string;
 };
+export type BuyerTrade = TradeBase & { viewer_role: "buyer"; estimates: BuyerFees[]; settlement: BuyerFees | null };
+export type SellerTrade = TradeBase & {
+  viewer_role: "seller"; estimates: SellerFees[]; settlement: SellerFees | null;
+  /** 見積・確定の模擬送料は出品者だけに返る */
+  quoted_shipping_yen: number | null; confirmed_shipping_yen: number | null;
+};
+/** viewer_role で購入者向け・出品者向けが切り替わる */
+export type Trade = BuyerTrade | SellerTrade;
 
 export type PurchaseRequestCreate = {
   requested_methods: DeliveryMethod[];
@@ -89,12 +100,27 @@ export function updateTrade(id: number, body: TradeAction) {
   return apiRequest<Trade>("/api/v1/purchase-requests/" + id, { method: "PATCH", body, auth: true });
 }
 
-/** 出品者が模擬配送状態を1段階進める（ラベル作成済み → 配送中 → 配達完了） */
-export function advanceMockShipping(id: number, status: "mock_in_transit" | "mock_delivered") {
+/** 出品者が模擬配送状態を1段階進める（配送手続き＝ラベル作成 → 配送中 → 配達完了） */
+export function advanceMockShipping(id: number, status: MockShippingStatus) {
   return apiRequest<Trade>("/api/v1/purchase-requests/" + id + "/shipping", { method: "PATCH", body: { status }, auth: true });
 }
 
-/** 購入者本人が受け取りを確認して取引を完了する（手渡し・ボックス・配達済みの配送。本文なし） */
+/** 手渡しの地点・日時枠を選ぶ（当事者それぞれ）。自由入力の場所・日時は送れない */
+export function selectMeetup(id: number, pointId: number, slotId: string) {
+  return apiRequest<Trade>("/api/v1/purchase-requests/" + id + "/meetup", { method: "PUT", body: { point_id: pointId, slot_id: slotId }, auth: true });
+}
+
+/** 購入者の模擬決済（本文なし。実際の決済は行わない） */
+export function payTrade(id: number) {
+  return apiRequest<Trade>("/api/v1/purchase-requests/" + id + "/pay", { method: "PATCH", auth: true });
+}
+
+/** 出品者がボックスへの投入を記録する（本文なし） */
+export function recordBoxDeposit(id: number) {
+  return apiRequest<Trade>("/api/v1/purchase-requests/" + id + "/box-deposit", { method: "PATCH", auth: true });
+}
+
+/** 購入者本人が受け取りを確認して取引を完了する（手渡しは合意時刻以降、ボックスは投入後、配送は配達後。本文なし） */
 export function completeTrade(id: number) {
   return apiRequest<Trade>("/api/v1/purchase-requests/" + id + "/complete", { method: "PATCH", auth: true });
 }

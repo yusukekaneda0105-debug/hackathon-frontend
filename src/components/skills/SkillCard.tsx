@@ -24,7 +24,7 @@ export default function SkillCard({ skill: s, own, signedIn, onOpen, favorite }:
           <b className="skill-price">{skillPrice(s)}</b>
           {SKILL_PRICE_KIND[s.price_type] && <span className="price-kind">{SKILL_PRICE_KIND[s.price_type]}</span>}
         </span>
-        <small className="skill-card-meta">{s.category}{own ? " ・ あなたの出品" : ""}{s.status !== "active" ? " ・ 受付停止中" : ""}</small>
+        <small className="skill-card-meta">{s.category}{own ? " ・ あなたの出品" : ""}{s.status !== "active" ? " ・ 受付停止中" : ""}{s.is_global && <span className="scope-chip">全大学向け</span>}</small>
       </button>
       {favorite && (
         <button

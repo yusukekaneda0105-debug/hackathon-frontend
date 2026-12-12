@@ -158,11 +158,15 @@ export function MyPurchasesPage({ reloadKey, onOpenProduct }: { reloadKey: numbe
 }
 
 // ---- マイページ（仕様が確定するまで、メールアドレスと各ページへのリンクだけ） ----
-export function MyPage({ email, onMine, onPurchases, onTrades }: { email: string | null; onMine: () => void; onPurchases: () => void; onTrades: () => void }) {
+export function MyPage({ email, scope, onMine, onPurchases, onTrades }: { email: string | null; scope: string | null; onMine: () => void; onPurchases: () => void; onTrades: () => void }) {
   return (
     <section className="my-page" aria-labelledby="my-page-title">
       <div className="catalog-heading"><h1 id="my-page-title">マイページ</h1></div>
-      <dl className="my-page-facts"><div><dt>メールアドレス</dt><dd>{email ?? "—"}</dd></div></dl>
+      <dl className="my-page-facts">
+        <div><dt>メールアドレス</dt><dd>{email ?? "—"}</dd></div>
+        {/* 大学は初回に選んだあと変更できない。学生資格の確認ではない */}
+        {scope && <div><dt>表示している出品</dt><dd>{scope}<small className="trade-muted">（大学の選択は変更できません。在籍の確認ではありません）</small></dd></div>}
+      </dl>
       <ul className="my-page-links">
         <li><button onClick={onMine}>出品した商品</button></li>
         <li><button onClick={onPurchases}>購入した商品</button></li>

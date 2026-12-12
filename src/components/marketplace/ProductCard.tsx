@@ -30,7 +30,7 @@ export default function ProductCard({ product: p, own, onOpen, favorite, onEdit 
           {p.status === "sold" && <span className="catalog-sold">売り切れ</span>}
         </span>
         <span className="catalog-product-title">{p.title}</span>
-        <span className="catalog-meta">{own ? "あなたの出品" : CONDITION_LABELS[p.condition]}</span>
+        <span className="catalog-meta">{own ? "あなたの出品" : CONDITION_LABELS[p.condition]}{p.is_global && <span className="scope-chip">全大学向け</span>}</span>
       </button>
       {favorite && (
         <button

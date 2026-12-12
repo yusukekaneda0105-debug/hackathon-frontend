@@ -101,7 +101,7 @@ export default function ProductDetailModal({ initial, authStatus, currentUid, on
       <button className="modal-primary" onClick={() => onRequestPurchase(product)} disabled={detail.state === "loading" || offered.length === 0}>
         {detail.state === "loading" ? "最新の状態を確認中…" : "購入依頼へ進む"}
       </button>
-      <small className="modal-caption">模擬購入です。依頼後、出品者の承認で購入が確定します。決済は発生しません。</small>
+      <small className="modal-caption">依頼後、出品者が承認したら模擬決済をします。実際の決済は発生しません。</small>
     </>;
   }
 
@@ -125,12 +125,12 @@ export default function ProductDetailModal({ initial, authStatus, currentUid, on
           <p>{product.description}</p>
           {detail.state === "loading" && <small className="inline-status"><span className="auth-spinner" aria-hidden="true" />最新の情報を確認中…</small>}
           {detail.state === "error" && <p className="auth-error" role="alert">{detail.message}</p>}
-          <div className="seller-line"><span className="seller-avatar">{isOwn ? "あ" : "学"}</span><span>{isOwn ? "あなたの出品" : "出品者"}<small>出品日 {new Date(product.created_at).toLocaleDateString("ja-JP")}</small></span></div>
+          <div className="seller-line"><span className="seller-avatar">{isOwn ? "あ" : "学"}</span><span>{isOwn ? "あなたの出品" : "出品者"}{product.is_global && <span className="scope-chip">全大学向け</span>}<small>出品日 {new Date(product.created_at).toLocaleDateString("ja-JP")}</small></span></div>
           <div className="modal-methods">
-            <span className="form-label">受け取り方法</span>
+            <span className="form-label">{isOwn ? "受け渡し方法" : "受け取り方法"}</span>
             {offered.length > 0
               ? <ul>{offered.map((m) => <li key={m}>{DELIVERY_METHOD_LABELS[m]}<small>{isOwn ? METHOD_FEES[m].sellerNote : METHOD_FEES[m].buyer === 0 ? "追加料金なし" : `+¥${yen(METHOD_FEES[m].buyer)}`}</small></li>)}</ul>
-              : <small className="trade-muted">受け取り方法の情報がありません。</small>}
+              : <small className="trade-muted">{isOwn ? "受け渡し方法" : "受け取り方法"}の情報がありません。</small>}
           </div>
           {renderPurchaseArea()}
         </div>

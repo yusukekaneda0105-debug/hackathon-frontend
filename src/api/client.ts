@@ -124,7 +124,8 @@ export type ApiContext =
   | "load" | "detail" | "similar" | "estimate" | "create" | "generate"
   | "update" | "favorite" | "skills" | "skill" | "skillCreate" | "request" | "requests" | "requestUpdate"
   | "skillUpdate" | "myProducts" | "mySkills" | "purchases" | "withdraw" | "skillWithdraw"
-  | "purchaseRequest" | "trades" | "trade" | "tradeUpdate" | "shippingUpdate" | "notifications";
+  | "purchaseRequest" | "trades" | "trade" | "tradeUpdate" | "shippingUpdate" | "notifications"
+  | "university" | "meetup" | "messages" | "messageSend";
 
 /** 404 のとき「対象が見つからない」と言える場面（それ以外の 404 は API 未実装・接続先違いの可能性） */
 const NOT_FOUND_TEXT: Partial<Record<ApiContext, string>> = {
@@ -142,6 +143,9 @@ const NOT_FOUND_TEXT: Partial<Record<ApiContext, string>> = {
   trade: "この取引は見つかりませんでした。取引の当事者だけが開けます。",
   favorite: "この出品は見つかりませんでした。取り下げられた可能性があります。",
   shippingUpdate: "この取引は見つかりませんでした。",
+  meetup: "この取引の地点が見つかりませんでした。画面を読み込み直してください。",
+  messages: "このDMは表示できません。取引の参加者だけが利用できます。",
+  messageSend: "このDMには送信できません。取引の参加者だけが利用できます。",
 };
 
 /** バックエンドが返す detail の文言ごとの説明（API契約・実装の文言と完全一致したときだけ使う） */
@@ -161,6 +165,26 @@ const DETAIL_TEXT: Record<string, string> = {
   "Choose either active_only or completed_only": "一覧の絞り込みの指定が正しくありません。",
   "Notification not found": "このお知らせは見つかりませんでした。",
   "Direct purchase is disabled; create a purchase request": "即時購入は廃止されました。購入依頼から手続きしてください。",
+  "Select a university first": "先に大学を選んでください。",
+  "University already selected": "大学はすでに選択済みのため変更できません。",
+  "University not found": "選んだ大学が見つかりませんでした。画面を読み込み直してください。",
+  "Purchase is not open for meetup selection": "この取引では、今は地点・日時を選べません。画面を読み込み直してください。",
+  "Meetup point not found": "選んだ地点はこの取引では使えません。地点を選び直してください。",
+  "Select a future 30-minute slot within 14 days": "日時は、今から14日以内の将来の時間枠から選んでください。",
+  "Invalid meetup slot": "日時の指定が正しくありません。時間枠を選び直してください。",
+  "Only the buyer can pay": "模擬決済は購入者だけが行えます。",
+  "Purchase is not awaiting payment": "この取引は、今は模擬決済できる状態ではありません。画面を読み込み直してください。",
+  "Agree on a future meetup slot before paying": "手渡しの地点と日時が合意済みになってから模擬決済してください。",
+  "Agree on a meetup point at the listing university before paying": "待ち合わせ地点が出品大学の地点になっていません。画面を読み込み直し、表示された地点から購入者・出品者とも選び直してください。",
+  "Listing university is required for campus meetup": "この出品には大学が設定されていないため、手渡しでは承認できません。ほかの受け渡し方法で承認するか、拒否してください。",
+  "Only the seller can record a deposit": "ボックスへの投入は出品者だけが記録できます。",
+  "Purchase is not awaiting box deposit": "この取引は、今はボックスへの投入を記録できる状態ではありません。画面を読み込み直してください。",
+  "Purchase is not paid for shipping": "模擬決済が済んでいないため、配送手続きはまだできません。",
+  "Box deposit has not been recorded": "出品者がまだボックスに入れていないため、受け取りを確認できません。",
+  "Meetup slot has not started": "待ち合わせの時刻になってから受け取りを確認してください。",
+  "Trade conversation not found": "このDMは表示できません。取引の参加者だけが利用できます。",
+  "Purchase request is no longer open for this action": "取引の状態が変わったため、この操作はできません。画面を読み込み直してください。",
+  "Purchase request is already approved": "この依頼はすでに承認されています。画面を読み込み直してください。",
 };
 
 /** API エラーを利用者向けの日本語にする。成功と誤解される文言は返さない。 */
@@ -180,6 +204,8 @@ export function apiErrorMessage(error: unknown, context: ApiContext): string {
       if (context === "purchaseRequest") return "サーバーの応答がなく、購入依頼が送信されたか確認できませんでした。「取引中」画面で確認してから、必要なら再度お試しください。";
       if (context === "tradeUpdate" || context === "shippingUpdate") return "サーバーの応答がなく、取引の状態が変わったか確認できませんでした。一覧を読み込み直して確認してください。";
       if (context === "requestUpdate") return "サーバーの応答がなく、依頼の状態が変わったか確認できませんでした。一覧を読み込み直して確認してください。";
+      if (context === "messageSend") return "サーバーの応答がなく、メッセージが送信されたか確認できませんでした。DMを読み込み直して確認してください。";
+      if (context === "meetup") return "サーバーの応答がなく、地点・日時が保存されたか確認できませんでした。画面を読み込み直して確認してください。";
       if (context === "generate") return "Geminiから応答がありませんでした。時間をおいてもう一度お試しください。";
       return "サーバーの応答がありません（タイムアウト）。時間をおいて再度お試しください。";
     case "auth":
@@ -192,6 +218,8 @@ export function apiErrorMessage(error: unknown, context: ApiContext): string {
       ? "この商品には、出品者の返答待ちの購入依頼がすでにあります。今は購入依頼できません。"
       : "この商品には返答待ちの購入依頼があるため、今は編集・取り下げできません。「取引中」で承認または拒否してください。";
   }
+  // 地点の取得で大学が見つからない＝この取引の出品大学の地点を取得できない（取引の当事者でない・手渡しでない等）
+  if (context === "meetup" && error.detail === "University not found") return "この取引の待ち合わせ地点を取得できませんでした。画面を読み込み直してください。解決しない場合は、取引の状態が変わっていないか取引一覧で確認してください。";
   if (typeof error.detail === "string" && DETAIL_TEXT[error.detail]) return DETAIL_TEXT[error.detail];
   if (status === 401) return "ログインの確認に失敗しました。もう一度ログインしてからお試しください。";
   if (status === 404) {
@@ -226,7 +254,7 @@ export function apiErrorMessage(error: unknown, context: ApiContext): string {
   if (status === 503) {
     if (context === "estimate") return "価格予測モデルを現在利用できません。";
     if (context === "generate") return "Geminiの設定または呼び出しに問題があります。Vertex AIの設定を確認してください。";
-    if (context === "create" || context === "update" || context === "favorite" || context === "skillCreate" || context === "request" || context === "requestUpdate" || context === "requests" || context === "skillUpdate" || context === "myProducts" || context === "mySkills" || context === "purchases" || context === "withdraw" || context === "skillWithdraw" || context === "purchaseRequest" || context === "trades" || context === "trade" || context === "notifications" || context === "tradeUpdate" || context === "shippingUpdate") return "サーバー側の認証またはデータベースの設定に問題があり、処理できませんでした。";
+    if (context === "create" || context === "update" || context === "favorite" || context === "skillCreate" || context === "request" || context === "requestUpdate" || context === "requests" || context === "skillUpdate" || context === "myProducts" || context === "mySkills" || context === "purchases" || context === "withdraw" || context === "skillWithdraw" || context === "purchaseRequest" || context === "trades" || context === "trade" || context === "notifications" || context === "tradeUpdate" || context === "shippingUpdate" || context === "university" || context === "meetup" || context === "messages" || context === "messageSend") return "サーバー側の認証またはデータベースの設定に問題があり、処理できませんでした。";
     return "サーバー側のデータベース設定に問題があり、読み込めませんでした。";
   }
   if (status >= 500) return "サーバーでエラーが発生しました。時間をおいて再度お試しください。";
