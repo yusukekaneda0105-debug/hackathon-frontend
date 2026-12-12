@@ -21,7 +21,7 @@ type Props = {
 export default function ProductCard({ product: p, own, onOpen, favorite, onEdit }: Props) {
   return (
     <div className={"catalog-card" + (p.status === "sold" ? " sold" : "")}>
-      <button className="catalog-open" onClick={onOpen} aria-label={p.title + "、" + yen(p.price_yen) + "円" + (p.status === "sold" ? "、売り切れ" : "")}>
+      <button className="catalog-open" onClick={onOpen} aria-label={p.title + "、" + yen(p.price_yen) + "円" + (p.status === "sold" ? "、売り切れ" : "") + (p.hazard_warning ? "、注意：" + p.hazard_warning.reason : "")}>
         <span className="catalog-photo">
           {p.image_url
             ? <img src={p.image_url} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = "none"; }} />
@@ -29,6 +29,7 @@ export default function ProductCard({ product: p, own, onOpen, favorite, onEdit 
           <span className="catalog-price">¥{yen(p.price_yen)}</span>
           {p.status === "sold" && <span className="catalog-sold">売り切れ</span>}
         </span>
+        {p.hazard_warning && <span className="catalog-hazard-warning">{p.hazard_warning.reason}</span>}
         <span className="catalog-product-title">{p.title}</span>
         <span className="catalog-meta">{own ? "あなたの出品" : CONDITION_LABELS[p.condition]}{p.is_global && <span className="scope-chip">全大学向け</span>}</span>
       </button>
